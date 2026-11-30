@@ -26,7 +26,7 @@ public:
 
   // How far each caustic colour is from pond (0) to white (1).
   static constexpr float SOFT_CAUSTIC_AMOUNT   = 0.2f;  // one sheet has a line here
-  static constexpr float BRIGHT_CAUSTIC_AMOUNT = 0.7f;  // both sheets have a line here
+  static constexpr float BRIGHT_CAUSTIC_AMOUNT = 0.8f;  // both sheets have a line here
 
   // --- Ripple grid ---
   static constexpr int WATER_W = CANVAS_W / 2;
@@ -38,6 +38,7 @@ public:
   // --- Ripples ---
   void startRippleAt(int canvas_x, int canvas_y, int16_t strength);
   void updateRipples();
+  void dampUnderLilypads();
 
   // --- Caustics ---
   // Call once per frame. t = seconds since boot.
@@ -48,6 +49,7 @@ public:
   void updateLilyPads(float dt);
   void drawLilyPadShadows(LGFX_Sprite &canvas, float t, float dt);
   void drawLilyPads(LGFX_Sprite &canvas, float t, float dt);
+  void drawLilyStems(LGFX_Sprite &canvas, float t, float dt);
 
   // --- Surface ---
   void drawSurface(LGFX_Sprite &underwater, LGFX_Sprite &screen);
@@ -56,6 +58,9 @@ private:
   // --- Setup helpers ---
   void beginLilyPads();
   void copyTextureToSprite(const SpriteLoader &texture, LGFX_Sprite &target);
+
+  // --- Ripple helpers ---
+  void slopeAt(int x, int y, int &slopeX, int &slopeY);
 
   // --- Caustic helpers ---
   bool isLight(int row, int column);

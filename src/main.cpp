@@ -166,6 +166,7 @@ void loop() {
   // --- Simulate ---
   water.updateRipples();
   water.updateLilyPads(dt);
+  water.dampUnderLilypads();
 
   nextPoke -= dt;
   if (nextPoke < 0.0f) {
@@ -186,6 +187,7 @@ void loop() {
     koi->drawFish(underwater);
   }
   water.drawLilyPadShadows(underwater, t, dt);
+  water.drawLilyStems(underwater);
   water.updateCausticsTop(underwater, t);
   uint32_t afterKois = micros();
 

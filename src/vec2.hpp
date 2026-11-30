@@ -10,8 +10,10 @@ struct Vec2 { float x, y; };
 static inline Vec2  operator+(Vec2 first, Vec2 second)  { return Vec2{first.x + second.x, first.y + second.y}; }
 static inline Vec2  operator-(Vec2 first, Vec2 second)  { return Vec2{first.x - second.x, first.y - second.y}; }
 static inline Vec2  operator*(Vec2 vector, float scale) { return Vec2{vector.x * scale, vector.y * scale}; }
+static inline Vec2  operator/(Vec2 vector, float scale) { return Vec2{vector.x / scale, vector.y / scale}; }
 static inline Vec2  operator*=(Vec2 &vector, float scale) { return vector = Vec2{vector.x * scale, vector.y * scale}; }
 static inline Vec2  operator+=(Vec2 &first, Vec2 second) { return first = first + second ;};
+static inline Vec2  operator-=(Vec2 &first, Vec2 second) { return first = first - second ;};
 
 static inline float length(Vec2 vector)                 { return sqrtf(vector.x * vector.x + vector.y * vector.y); }
 

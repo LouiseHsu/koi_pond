@@ -92,13 +92,21 @@ void WaterEffects::updateRipples() {
         int dist = std::min(std::min(abs(x - (WATER_W - 1)), x), std::min(abs(y - (WATER_H - 1)), y));
         borderDamp = (dist/borderThickness * 0.1 ) + 0.9;
       }
-      int damp = prev[x][y] / 16;
+      int damp = prev[x][y] / 32;
 
       if (damp == 0 && prev[x][y] != 0) damp = (prev[x][y] > 0) ? 1 : -1;
       prev[x][y] = borderDamp * (prev[x][y] - damp);
     }
   }
   now = 1 - now;
+}
+
+void WaterEffects::slopeAt(int x, int y, int &slopeX, int &slopeY) {
+  int16_t (*cur)[WATER_H] = water[now];
+  x = std::clamp(x, 0, WATER_W - 1);
+  y = std::clamp(y, 0, WATER_H - 1);
+  slopeX = cur[std::min(x + 1, WATER_W - 1)][y] - cur[std::max(x - 1, 0)][y];
+  slopeY = cur[x][std::min(y + 1, WATER_H - 1)] - cur[x][std::max(y - 1, 0)];
 }
 
 // =============================================================================
@@ -181,17 +189,65 @@ void WaterEffects::updatePhase(float dt) {
 
 void WaterEffects::updateLilyPads(float dt) {
   updatePhase(dt);
+
   for (int i = 0; i < NUM_LILYPADS; i++) {
     LilyPad& pad = lilypads[i];
 
+    Vec2 pad_water_pos =  pad.position / 2;
+    int slopeX, slopeY;
+    slopeAt((int)pad_water_pos.x, (int)pad_water_pos.y, slopeX, slopeY);
+    float max_push = 30;
+    int gain = 50;
+    Vec2 water_push = {slopeX / (1 + abs(slopeX) / max_push) * dt * gain, 
+                        slopeY / (1 + abs(slopeY) / max_push) * dt * gain};
+    pad.velocity -= water_push;
+
     Vec2 target = {pad.homePosition.x + sinf(phase) + pad.wanderSpeedX * sinf(pad.wanderSpeedX * phase),
                    pad.homePosition.y + sinf(phase) + pad.wanderSpeedY * sinf(pad.wanderSpeedY * phase)};
-    pad.velocity += (target - pad.position) * 0.8f * dt;
+    pad.velocity += (target - pad.position) * 3.7f * dt;
 
     pad.position = pad.position + pad.velocity * dt;
-    pad.velocity *= (1 - 0.5f * dt);
+    
+    float stemLength = 7.0f;
+    Vec2 centreOffset = pad.position - pad.homePosition;
+    if ((centreOffset.x * centreOffset.x) + (centreOffset.y * centreOffset.y) > stemLength * stemLength) {
+        centreOffset = normalize(centreOffset) * stemLength;
+        pad.position = pad.homePosition + centreOffset;
+        pad.velocity = {0, 0};
+    } else {
+        pad.velocity *= (1 - 2 * dt);
+    }
   }
 }
+
+void WaterEffects::dampUnderLilypads(){
+  int16_t (*cur)[WATER_H]  = water[now];
+  for (int i = 0; i < NUM_LILYPADS; i++) {
+    LilyPad& pad = lilypads[i];
+
+    Vec2 pad_water_pos =  pad.position / 2;
+    int r = pad.texture->width() / 2 / 2;
+
+    for (int y = -r ; y <= r; y++) {
+        for (int x = -r; x <= r; x++) {
+            if ((x * x) + (y * y) > (r * r)) {
+                continue;
+            }
+            if (x + (int)pad_water_pos.x > WATER_W - 1 || x + (int)pad_water_pos.x < 0) continue;
+            if (y + (int)pad_water_pos.y > WATER_H - 1 || y + (int)pad_water_pos.y < 0) continue;
+            cur[x + (int)pad_water_pos.x][y + (int)pad_water_pos.y] *= 0.90;
+        }
+    }
+  }
+}
+
+void WaterEffects::drawLilyStems(LGFX_Sprite &canvas, float t, float dt) {
+      for (int i = 0; i < NUM_LILYPADS; i++) {
+        LilyPad& pad = lilypads[i];
+        canvas.drawWideLine(pad.homePosition.x, pad.homePosition.y, pad.position.x, pad.position.y, 1, lgfx::color565(35, 144, 99));
+    }
+}
+
 
 void WaterEffects::drawLilyPadShadows(LGFX_Sprite &canvas, float t, float dt) {
   for (int i = 0; i < NUM_LILYPADS; i++) {
@@ -215,7 +271,7 @@ void WaterEffects::drawLilyPadTexture(const SpriteLoader &texture, LGFX_Sprite &
     for (int column = 0; column < texture.width(); column++) {
       if (!texture.isOpaque(row, column)) continue;
       if (texture.colourAt(row, column) == BLACKLIST_COLOUR) {
-        uint16_t under = canvas.readPixel(column + offset_x, row + offset_y);
+        uint16_t under = canvas.readPixel(column + offset_x - centre.x, row + offset_y - centre.y);
         canvas.drawPixel(column + offset_x - centre.x, row + offset_y - centre.y, lerp565(under, TFT_WHITE, 0.5f));
         continue;
       }
@@ -259,17 +315,18 @@ void WaterEffects::drawSurface(LGFX_Sprite &underwater, LGFX_Sprite &screen) {
 
   for (int y = 0; y < WATER_H; y++) {
     for (int x = 0; x < WATER_W; x++) {
-      int slopeX = (cur[std::clamp(x + 1, 0, WATER_W - 1)][y] - cur[std::clamp(x - 1, 0, WATER_W - 1)][y]) >> 3;
-      int slopeY = (cur[x][std::clamp(y + 1, 0, WATER_H - 1)] - cur[x][std::clamp(y - 1, 0, WATER_H - 1)]) >> 3;
+      int slopeX, slopeY;
+      slopeAt(x, y, slopeX, slopeY);
+
 
       if (slopeX == slopeY && slopeX == 0) continue;
 
-      int facing = -(slopeX + slopeY);
+      int facing = (slopeX + slopeY);
       uint16_t target = (facing > 0) ? BRIGHT_CAUSTIC_COLOUR : POND_SHADOW_COLOUR;
-      float    amount = (facing == 0) ? 0.0f : 0.15f;
+      float    amount = (facing == 0) ? 0.0f : std::min((std::abs(facing) * 0.01f), 0.4f);
 
-      int dx = slopeX >> 3;
-      int dy = slopeY >> 3;
+      int dx = slopeX >> 6;
+      int dy = slopeY >> 6;
 
       for (int py = 0; py < 2; py++) {
         for (int px = 0; px < 2; px++) {
@@ -282,3 +339,10 @@ void WaterEffects::drawSurface(LGFX_Sprite &underwater, LGFX_Sprite &screen) {
     }
   }
 }
+
+
+
+// =============================================================================
+// Helper
+// =============================================================================
+

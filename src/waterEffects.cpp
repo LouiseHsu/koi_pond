@@ -241,7 +241,7 @@ void WaterEffects::dampUnderLilypads(){
   }
 }
 
-void WaterEffects::drawLilyStems(LGFX_Sprite &canvas, float t, float dt) {
+void WaterEffects::drawLilyStems(LGFX_Sprite &canvas) {
       for (int i = 0; i < NUM_LILYPADS; i++) {
         LilyPad& pad = lilypads[i];
         canvas.drawWideLine(pad.homePosition.x, pad.homePosition.y, pad.position.x, pad.position.y, 1, lgfx::color565(35, 144, 99));

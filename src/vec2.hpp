@@ -29,3 +29,5 @@ static inline float wrapAngle(float angle) {
   while (angle < -PI) angle += TWO_PI;
   return angle;
 }
+
+struct Vec3 { float x, y, z; };

@@ -49,7 +49,7 @@ public:
   void updateLilyPads(float dt);
   void drawLilyPadShadows(LGFX_Sprite &canvas, float t, float dt);
   void drawLilyPads(LGFX_Sprite &canvas, float t, float dt);
-  void drawLilyStems(LGFX_Sprite &canvas, float t, float dt);
+  void drawLilyStems(LGFX_Sprite &canvas);
 
   // --- Surface ---
   void drawSurface(LGFX_Sprite &underwater, LGFX_Sprite &screen);

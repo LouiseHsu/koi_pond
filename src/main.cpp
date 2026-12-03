@@ -7,6 +7,7 @@
 #include "koi_patterns.h"
 #include "waterEffects.hpp"
 #include "frameStream.hpp"
+#include "shadow.hpp"
 
 // =============================================================================
 // Display hardware (ST7789 over SPI)
@@ -59,6 +60,9 @@ SpriteLoader patternTextures[NUM_KOI_PATTERNS];
 WaterEffects water;
 Koi          kois[5];
 Koi         *drawOrder[std::size(kois)];
+
+// --- Shadows ---
+Shadow shadow;
 
 static float nextPoke = random(0.0f, 3.0f);
 
@@ -146,6 +150,9 @@ void setup() {
 
   // --- Water ---
   water.begin();
+
+  // --- Shadow ---
+  shadow.begin();
 }
 
 void loop() {

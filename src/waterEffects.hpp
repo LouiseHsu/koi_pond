@@ -4,6 +4,7 @@
 #include "pondConfig.hpp"
 #include "vec2.hpp"
 #include "lilypads.h"
+#include "shadow.hpp"
 
 struct LilyPad {
   SpriteLoader *texture = nullptr;
@@ -43,11 +44,11 @@ public:
   // --- Caustics ---
   // Call once per frame. t = seconds since boot.
   void updateCausticsBottom(LGFX_Sprite &canvas, float t);
-  void updateCausticsTop(LGFX_Sprite &canvas, float t);
+  void updateCausticsTop(LGFX_Sprite &canvas, LGFX_Sprite &shadows, float t);
 
   // --- Lily pads ---
   void updateLilyPads(float dt);
-  void drawLilyPadShadows(LGFX_Sprite &canvas, float t, float dt);
+  void markLilyPadShadows(LGFX_Sprite &canvas, float t, float dt);
   void drawLilyPads(LGFX_Sprite &canvas, float t, float dt);
   void drawLilyStems(LGFX_Sprite &canvas);
 
@@ -68,7 +69,7 @@ private:
   // --- Lily pad helpers ---
   void updatePhase(float dt);
   void drawLilyPadTexture(const SpriteLoader &texture, LGFX_Sprite &canvas, int16_t offset_x, int16_t offset_y);
-  void drawShadow(const SpriteLoader &texture, LGFX_Sprite &canvas, int16_t offset_x, int16_t offset_y);
+  void markShadow(const SpriteLoader &texture, LGFX_Sprite &canvas, int16_t offset_x, int16_t offset_y);
 
   // --- Ripples ---
   int16_t water[2][WATER_W][WATER_H];

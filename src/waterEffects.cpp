@@ -145,9 +145,9 @@ void WaterEffects::updateCausticsBottom(LGFX_Sprite &canvas, float t) {
   }
 }
 
-void WaterEffects::updateCausticsTop(LGFX_Sprite &canvas, float t) {
+void WaterEffects::updateCausticsTop(LGFX_Sprite &canvas, LGFX_Sprite &shadows, float t) {
   uint16_t brightColour = lerp565(POND_COLOUR, TFT_WHITE, 0.85);
-
+  uint8_t *mask_buffer = (uint8_t *)shadows.getBuffer();
   //how far each sheet has drifted by now
   int offsetAx = (int)(t * SHEET_A_SPEED_X);
   int offsetAy = (int)(t * SHEET_A_SPEED_Y);
@@ -168,12 +168,14 @@ void WaterEffects::updateCausticsTop(LGFX_Sprite &canvas, float t) {
       if (!(a && b)) continue;
 
       uint16_t currPixel = canvas.readPixel(x, y);
-      if (currPixel == POND_SHADOW_COLOUR) continue;
       if (currPixel == brightColour) continue;
       if (currPixel == SOFT_CAUSTIC_COLOUR) continue;
       if (currPixel == POND_COLOUR) continue;
+      if (mask_buffer[y * shadows.width() + x] > 0) continue;
 
-      canvas.drawPixel(x, y, lerp565(currPixel, brightColour, 0.6));  // lines cross
+      canvas.drawPixel(x, y, lerp565(currPixel, brightColour, 0.6));
+
+
     }
   }
 }
@@ -249,11 +251,11 @@ void WaterEffects::drawLilyStems(LGFX_Sprite &canvas) {
 }
 
 
-void WaterEffects::drawLilyPadShadows(LGFX_Sprite &canvas, float t, float dt) {
+void WaterEffects::markLilyPadShadows(LGFX_Sprite &canvas, float t, float dt) {
   for (int i = 0; i < NUM_LILYPADS; i++) {
     int pad_x = lilypads[i].position.x;
     int pad_y = lilypads[i].position.y;
-    drawShadow(*lilypads[i].texture, canvas, pad_x, pad_y);
+    markShadow(*lilypads[i].texture, canvas, pad_x, pad_y);
   }
 }
 
@@ -282,22 +284,15 @@ void WaterEffects::drawLilyPadTexture(const SpriteLoader &texture, LGFX_Sprite &
   }
 }
 
-void WaterEffects::drawShadow(const SpriteLoader &texture, LGFX_Sprite &canvas, int16_t offset_x, int16_t offset_y) {
-  int shadow_offset = 8;
+void WaterEffects::markShadow(const SpriteLoader &texture, LGFX_Sprite &canvas, int16_t offset_x, int16_t offset_y) {
+  Vec2 shadow_offset = Shadow::getShadowOffset(0, MAX_POND_DEPTH);
   Vec2 centre = {texture.width() / 2, texture.height() / 2};
-  int16_t offset_total_x = offset_x - centre.x + shadow_offset;
-  int16_t offset_total_y = offset_y - centre.y + shadow_offset;
+  int16_t offset_total_x = offset_x - centre.x + shadow_offset.x;
+  int16_t offset_total_y = offset_y - centre.y + shadow_offset.y;
   for (int row = offset_total_y; row < offset_total_y + texture.height(); row++) {
     for (int column = offset_total_x; column < offset_total_x + texture.width(); column++) {
       if (!texture.isOpaque(row - offset_total_y, column - offset_total_x)) continue;
-      uint16_t under = canvas.readPixel(column, row);
-      if (under == POND_COLOUR || under == POND_SHADOW_COLOUR || under == BRIGHT_CAUSTIC_COLOUR || under == SOFT_CAUSTIC_COLOUR) {
-        // shouldnt be on fish
-        canvas.drawPixel(column, row, POND_SHADOW_COLOUR);
-      }
-      else {
-        canvas.drawPixel(column, row, lerp565(under, POND_SHADOW_COLOUR, 0.2f));
-      }
+      canvas.drawPixel(column, row, Shadow::getShadowStrength(0, MAX_POND_DEPTH));
     }
   }
 }

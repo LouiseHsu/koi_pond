@@ -2,12 +2,13 @@
 #include <Arduino.h>
 #include <LovyanGFX.hpp>
 #include "vec2.hpp"
+#include "shadow.hpp"
+
 #include "spriteLoader.hpp"
 
 class Koi {
 public:
   // --- Fish Spawn ---
-  static constexpr int MAX_DEPTH   = 10;
   int depth = 0; 
 
   // --- Fish body ---
@@ -35,7 +36,7 @@ public:
   // Call once per frame: dt = seconds since last frame, t = seconds since boot.
   void update(float dt, float t);
   void drawFish(LGFX_Sprite &canvas);
-  void drawShadow(LGFX_Sprite &canvas);
+  void markShadow(LGFX_Sprite &canvas);
 
 private:
   struct RowValues {

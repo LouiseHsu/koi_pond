@@ -157,6 +157,7 @@ void setup() {
 
 void loop() {
   uint32_t frameStart = micros();
+  shadow.clear();
 
   underwater.fillScreen(POND_COLOUR);
   uint32_t afterClear = micros();
@@ -183,19 +184,23 @@ void loop() {
 
   // --- Underwater ---
   water.updateCausticsBottom(underwater, t);
-
+  
+  // mark pad shadows, cuz they are lighter, so will be over written by koi
+  water.markLilyPadShadows(shadow.shadow_mask, t, dt);
   for (Koi &koi : kois) {
     koi.update(dt, t);
-    koi.drawShadow(underwater);
+    koi.markShadow(shadow.shadow_mask);
   }
+
+
   uint32_t afterShadows = micros();
+  shadow.drawShadows(underwater);
 
   for (Koi *koi : drawOrder) {
     koi->drawFish(underwater);
   }
-  water.drawLilyPadShadows(underwater, t, dt);
   water.drawLilyStems(underwater);
-  water.updateCausticsTop(underwater, t);
+  water.updateCausticsTop(underwater, shadow.shadow_mask, t);
   uint32_t afterKois = micros();
 
   // --- Surface ---

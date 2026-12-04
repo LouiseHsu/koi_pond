@@ -7,4 +7,4 @@
 constexpr int CANVAS_W = 120;
 constexpr int CANVAS_H = 160;
 
-constexpr int MAX_POND_DEPTH = 12;
+constexpr uint8_t MAX_POND_DEPTH = 15;

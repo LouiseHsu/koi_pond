@@ -36,7 +36,7 @@ public:
   // Call once per frame: dt = seconds since last frame, t = seconds since boot.
   void update(float dt, float t);
   void drawFish(LGFX_Sprite &canvas);
-  void markShadow(LGFX_Sprite &canvas);
+  void markDepth(LGFX_Sprite &canvas);
 
 private:
   struct RowValues {

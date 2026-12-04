@@ -14,5 +14,8 @@ constexpr uint16_t lerp565(uint16_t a, uint16_t b, float t) {
 constexpr uint16_t POND_COLOUR   = lgfx::color565(48 , 225, 185);
 
 constexpr uint16_t SHADOW_COLOUR = lgfx::color565(84, 126, 153);
+
 constexpr uint16_t BLACKLIST_COLOUR =  lgfx::color565(168, 132, 243);
 constexpr uint16_t POND_SHADOW_COLOUR = lerp565(POND_COLOUR, SHADOW_COLOUR, 0.5f);
+
+constexpr uint16_t CASTER_SHADOW_COLOUR = lgfx::color565(21, 32, 38);

@@ -1,5 +1,7 @@
 #include <Arduino.h>
 #include <LovyanGFX.hpp>
+#include <ranges>
+#include <vector>
 #include "pondConfig.hpp"
 #include "colours.hpp"
 #include "spriteLoader.hpp"
@@ -87,11 +89,14 @@ float updateDeltaTime() {
 // =============================================================================
 
 struct FrameTimes {
-  uint32_t clear   = 0;
-  uint32_t shadows = 0;
-  uint32_t kois    = 0;
-  uint32_t push    = 0;
-  uint32_t frames  = 0;
+  uint32_t simulate = 0;
+  uint32_t mark     = 0;
+  uint32_t render   = 0;
+  uint32_t surface  = 0;
+  uint32_t frames   = 0;
+
+  // TEMP: render broken down
+  uint32_t rFill = 0, rCausticsBottom = 0, rFish = 0, rStems = 0, rShadows = 0, rCausticsTop = 0;
 };
 FrameTimes frameTimes;
 uint32_t   lastReport = 0;
@@ -102,11 +107,14 @@ void reportFrameTimes() {
 
   uint32_t n = frameTimes.frames;
   if (n == 0) return;
-  uint32_t total = (frameTimes.clear + frameTimes.shadows + frameTimes.kois + frameTimes.push) / n;
+  uint32_t total = (frameTimes.simulate + frameTimes.mark + frameTimes.render + frameTimes.surface) / n;
 
-  Serial.printf("clear %5lu us | shadows %5lu us | kois %5lu us | push %5lu us | total %5lu us (%.1f fps)\n",
-                frameTimes.clear / n, frameTimes.shadows / n, frameTimes.kois / n, frameTimes.push / n,
+  Serial.printf("simulate %5lu us | mark %5lu us | render %5lu us | surface %5lu us | total %5lu us (%.1f fps)\n",
+                frameTimes.simulate / n, frameTimes.mark / n, frameTimes.render / n, frameTimes.surface / n,
                 total, 1e6f / total);
+  Serial.printf("  render: fill %5lu | caustics bottom %5lu | fish %5lu | stems %5lu | shadows %5lu | caustics top %5lu\n",
+                frameTimes.rFill / n, frameTimes.rCausticsBottom / n, frameTimes.rFish / n,
+                frameTimes.rStems / n, frameTimes.rShadows / n, frameTimes.rCausticsTop / n);
 
   frameTimes = FrameTimes();  // reset for da next second
 }
@@ -133,6 +141,7 @@ void setup() {
   screen.createSprite(CANVAS_W, CANVAS_H);
 
   // --- Koi ---
+  // todo - hide this in koi class
   for (int i = 0; i < NUM_KOI_PATTERNS; i++) {
     const char *err;
     if (!patternTextures[i].loadTga(KOI_PATTERNS[i].data, KOI_PATTERNS[i].length, err)) {
@@ -152,69 +161,80 @@ void setup() {
   water.begin();
 
   // --- Shadow ---
-  shadow.begin();
+  int koiDepths[std::size(kois)];
+  for (size_t i = 0; i < std::size(kois); i++) koiDepths[i] = kois[i].depth;
+  shadow.begin(koiDepths, std::size(kois));
+
 }
 
 void loop() {
   uint32_t frameStart = micros();
-  shadow.clear();
-
-  underwater.fillScreen(POND_COLOUR);
-  uint32_t afterClear = micros();
 
   // --- Pond clock ---
-  // normally dt is in real time. While viewer.py records, every frame is
-  // exactly 1 / RECORD_FPS seconds apart instead, so the recording plays
-  // even tho the board runs slowly while sending frames.
   float dt = updateDeltaTime();
   if (frameStreamIsRecording()) dt = 1.0f / RECORD_FPS;
   pondTime += dt;
   float t = pondTime;
 
-  // --- Simulate ---
+  // --- 1. Simulate ---
   water.updateRipples();
   water.updateLilyPads(dt);
   water.dampUnderLilypads();
 
+  // temp temp temp
   nextPoke -= dt;
   if (nextPoke < 0.0f) {
     water.startRippleAt((int)random(2, CANVAS_W - 3), (int)random(2, CANVAS_H - 3), 300);
     nextPoke = random(0.0f, 5.0f);
   }
 
-  // --- Underwater ---
-  water.updateCausticsBottom(underwater, t);
-  
-  // mark pad shadows, cuz they are lighter, so will be over written by koi
-  water.markLilyPadShadows(shadow.shadow_mask, t, dt);
-  for (Koi &koi : kois) {
-    koi.update(dt, t);
-    koi.markShadow(shadow.shadow_mask);
+  for (Koi *koi : drawOrder) {
+    koi->update(dt, t);
   }
+  uint32_t afterSimulate = micros();
 
+  // --- 2. Mark ---
+  shadow.clear();
+  for (Koi *koi : drawOrder) {
+    koi->markDepth(shadow.shadow_mask);
+  }
+  water.markLilyPadDepth(shadow.shadow_mask, t, dt);
+  uint32_t afterMark = micros();
 
-  uint32_t afterShadows = micros();
-  shadow.drawShadows(underwater);
-
+  // --- 3. Render ---
+  underwater.fillScreen(POND_COLOUR);
+  uint32_t r0 = micros();
+  water.updateCausticsBottom(underwater, t);
+  uint32_t r1 = micros();
   for (Koi *koi : drawOrder) {
     koi->drawFish(underwater);
   }
+  uint32_t r2 = micros();
   water.drawLilyStems(underwater);
+  uint32_t r3 = micros();
+  shadow.drawShadows(underwater);
+  uint32_t r4 = micros();
   water.updateCausticsTop(underwater, shadow.shadow_mask, t);
-  uint32_t afterKois = micros();
+  uint32_t afterRender = micros();
 
-  // --- Surface ---
+  frameTimes.rFill           += r0 - afterMark;
+  frameTimes.rCausticsBottom += r1 - r0;
+  frameTimes.rFish           += r2 - r1;
+  frameTimes.rStems          += r3 - r2;
+  frameTimes.rShadows        += r4 - r3;
+  frameTimes.rCausticsTop    += afterRender - r4;
+
+  // --- 4. Surface/caustics ---
   water.drawSurface(underwater, screen);
   water.drawLilyPads(screen, t, dt);
-
   screen.pushRotateZoom(&tft, 120, 160, 0, 2, 2);
-  uint32_t afterPush = micros();
+  uint32_t afterSurface = micros();
 
   // --- Frame timing ---
-  frameTimes.clear   += afterClear   - frameStart;
-  frameTimes.shadows += afterShadows - afterClear;
-  frameTimes.kois    += afterKois    - afterShadows;
-  frameTimes.push    += afterPush    - afterKois;
+  frameTimes.simulate += afterSimulate - frameStart;
+  frameTimes.mark     += afterMark     - afterSimulate;
+  frameTimes.render   += afterRender   - afterMark;
+  frameTimes.surface  += afterSurface  - afterRender;
   frameTimes.frames++;
   reportFrameTimes();
 

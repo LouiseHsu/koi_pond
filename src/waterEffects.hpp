@@ -48,7 +48,7 @@ public:
 
   // --- Lily pads ---
   void updateLilyPads(float dt);
-  void markLilyPadShadows(LGFX_Sprite &canvas, float t, float dt);
+  void markLilyPadDepth(LGFX_Sprite &canvas, float t, float dt);
   void drawLilyPads(LGFX_Sprite &canvas, float t, float dt);
   void drawLilyStems(LGFX_Sprite &canvas);
 
@@ -69,7 +69,7 @@ private:
   // --- Lily pad helpers ---
   void updatePhase(float dt);
   void drawLilyPadTexture(const SpriteLoader &texture, LGFX_Sprite &canvas, int16_t offset_x, int16_t offset_y);
-  void markShadow(const SpriteLoader &texture, LGFX_Sprite &canvas, int16_t offset_x, int16_t offset_y);
+  void markDepth(const SpriteLoader &texture, LGFX_Sprite &canvas, int16_t offset_x, int16_t offset_y);
 
   // --- Ripples ---
   int16_t water[2][WATER_W][WATER_H];

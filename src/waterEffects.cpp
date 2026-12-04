@@ -147,7 +147,7 @@ void WaterEffects::updateCausticsBottom(LGFX_Sprite &canvas, float t) {
 
 void WaterEffects::updateCausticsTop(LGFX_Sprite &canvas, LGFX_Sprite &shadows, float t) {
   uint16_t brightColour = lerp565(POND_COLOUR, TFT_WHITE, 0.85);
-  uint8_t *mask_buffer = (uint8_t *)shadows.getBuffer();
+  PondPixel *mask_buffer = (PondPixel *)shadows.getBuffer();
   //how far each sheet has drifted by now
   int offsetAx = (int)(t * SHEET_A_SPEED_X);
   int offsetAy = (int)(t * SHEET_A_SPEED_Y);
@@ -171,7 +171,7 @@ void WaterEffects::updateCausticsTop(LGFX_Sprite &canvas, LGFX_Sprite &shadows, 
       if (currPixel == brightColour) continue;
       if (currPixel == SOFT_CAUSTIC_COLOUR) continue;
       if (currPixel == POND_COLOUR) continue;
-      if (mask_buffer[y * shadows.width() + x] > 0) continue;
+      if (mask_buffer[y * shadows.width() + x].shadowed & 1) continue;
 
       canvas.drawPixel(x, y, lerp565(currPixel, brightColour, 0.6));
 
@@ -251,11 +251,11 @@ void WaterEffects::drawLilyStems(LGFX_Sprite &canvas) {
 }
 
 
-void WaterEffects::markLilyPadShadows(LGFX_Sprite &canvas, float t, float dt) {
+void WaterEffects::markLilyPadDepth(LGFX_Sprite &canvas, float t, float dt) {
   for (int i = 0; i < NUM_LILYPADS; i++) {
     int pad_x = lilypads[i].position.x;
     int pad_y = lilypads[i].position.y;
-    markShadow(*lilypads[i].texture, canvas, pad_x, pad_y);
+    markDepth(*lilypads[i].texture, canvas, pad_x, pad_y);
   }
 }
 
@@ -284,15 +284,19 @@ void WaterEffects::drawLilyPadTexture(const SpriteLoader &texture, LGFX_Sprite &
   }
 }
 
-void WaterEffects::markShadow(const SpriteLoader &texture, LGFX_Sprite &canvas, int16_t offset_x, int16_t offset_y) {
-  Vec2 shadow_offset = Shadow::getShadowOffset(0, MAX_POND_DEPTH);
+void WaterEffects::markDepth(const SpriteLoader &texture, LGFX_Sprite &canvas, int16_t offset_x, int16_t offset_y) {
   Vec2 centre = {texture.width() / 2, texture.height() / 2};
-  int16_t offset_total_x = offset_x - centre.x + shadow_offset.x;
-  int16_t offset_total_y = offset_y - centre.y + shadow_offset.y;
+  int16_t offset_total_x = offset_x - centre.x;
+  int16_t offset_total_y = offset_y - centre.y;
   for (int row = offset_total_y; row < offset_total_y + texture.height(); row++) {
     for (int column = offset_total_x; column < offset_total_x + texture.width(); column++) {
       if (!texture.isOpaque(row - offset_total_y, column - offset_total_x)) continue;
-      canvas.drawPixel(column, row, Shadow::getShadowStrength(0, MAX_POND_DEPTH));
+
+      PondPixel currPixel{};
+      currPixel.depth = 0;
+      currPixel.shadowed = 0;
+
+      canvas.drawPixel(column, row, currPixel.toByte());
     }
   }
 }

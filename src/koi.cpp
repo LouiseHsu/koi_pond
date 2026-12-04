@@ -20,8 +20,8 @@ void Koi::begin(SpriteLoader &texture, float pondWidth, float pondHeight) {
   this->texture = &texture;
   depth = random(2, MAX_POND_DEPTH);
   mainColour = mainColourChoices[random(0, NUM_MAIN_COLOURS)];
-  mainColour = lerp565(mainColour, POND_COLOUR, depth * .05);
-  bodyColour = lerp565(TFT_WHITE, POND_COLOUR, depth * .05);
+  mainColour = lerp565(mainColour, POND_COLOUR, depth * .04);
+  bodyColour = lerp565(TFT_WHITE, POND_COLOUR, depth * .04);
   W = pondWidth;
   H = pondHeight;
   
@@ -188,21 +188,22 @@ Koi::RowValues Koi::spriteToFishRow(float y) {
     return worldPoint;
   }
 
-void Koi::markShadow(LGFX_Sprite &sprite) {
-  // int offset = floor((MAX_DEPTH - depth) * 1.5);
-  Vec2 offset = Shadow::getShadowOffset(depth, MAX_POND_DEPTH);
-
-  for (int row = 0; row < texture->height(); row++) {
+void Koi::markDepth(LGFX_Sprite &sprite) {
+ for (int row = 0; row < texture->height(); row++) {
     for (int column = 0; column < texture->width(); column++) {
       if (!texture->isOpaque(row, column)) continue;  // see-through
 
-      int16_t topLeftX     = cornerScreenX[row][column] + offset.x,         topLeftY     = cornerScreenY[row][column] + offset.y;
-      int16_t topRightX    = cornerScreenX[row][column + 1] + offset.x,     topRightY    = cornerScreenY[row][column + 1] + offset.y;
-      int16_t bottomLeftX  = cornerScreenX[row + 1][column] + offset.x,     bottomLeftY  = cornerScreenY[row + 1][column] + offset.y;
-      int16_t bottomRightX = cornerScreenX[row + 1][column + 1] + offset.x, bottomRightY = cornerScreenY[row + 1][column + 1] + offset.y;
+      int16_t topLeftX     = cornerScreenX[row][column],         topLeftY     = cornerScreenY[row][column];
+      int16_t topRightX    = cornerScreenX[row][column + 1],     topRightY    = cornerScreenY[row][column + 1];
+      int16_t bottomLeftX  = cornerScreenX[row + 1][column],     bottomLeftY  = cornerScreenY[row + 1][column];
+      int16_t bottomRightX = cornerScreenX[row + 1][column + 1], bottomRightY = cornerScreenY[row + 1][column + 1];
 
-      sprite.fillTriangle(topLeftX, topLeftY, topRightX,    topRightY,    bottomRightX, bottomRightY, Shadow::getShadowStrength(depth, MAX_POND_DEPTH));
-      sprite.fillTriangle(topLeftX, topLeftY, bottomRightX, bottomRightY, bottomLeftX,  bottomLeftY,  Shadow::getShadowStrength(depth, MAX_POND_DEPTH));
+      PondPixel currPixel{};
+      currPixel.depth = depth;
+      currPixel.shadowed = 0;
+
+      sprite.fillTriangle(topLeftX, topLeftY, topRightX,    topRightY,    bottomRightX, bottomRightY, currPixel.toByte());
+      sprite.fillTriangle(topLeftX, topLeftY, bottomRightX, bottomRightY, bottomLeftX,  bottomLeftY,  currPixel.toByte());
     }
   }
 }

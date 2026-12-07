@@ -1,69 +1,81 @@
 #include "shadow.hpp"
 
-
-
-
-
-byte Shadow::getShadowStrength(int casterDepth, int recieverDepth){
+float Shadow::getShadowStrength(int casterDepth, int recieverDepth){
     float gap = (recieverDepth - casterDepth) / (float)MAX_POND_DEPTH;
-    return std::clamp((int)(100 - gap * 7), 30, 100);
+    constexpr float maxStrength = 0.40f; // closest shadow
+    constexpr float minStrength = 0.10f; // furthest shadow
+    return maxStrength - gap * (maxStrength - minStrength);
 } // TODO tune the shadows
 
-void Shadow::begin(const int *depths, int count)
+void Shadow::begin()
 {
     shadow_mask.setColorDepth(8);
     shadow_mask.createSprite(CANVAS_W, CANVAS_H);
 
-    bool used[MAX_POND_DEPTH + 1] = {};
-    used[0] = true;  // lily pads
-    for (int i = 0; i < count; i++) {
-        if (depths[i] >= 0 && depths[i] <= MAX_POND_DEPTH) used[depths[i]] = true;
-    }
-    casterDepthCount = 0;
-    for (int d = MAX_POND_DEPTH; d >= 0; d--) {
-        if (used[d]) casterDepths[casterDepthCount++] = d;
-    }
+    Vec2 maxOff = getShadowOffset(0, MAX_POND_DEPTH);
 
-    for (int caster = 0; caster <= MAX_POND_DEPTH; caster++) {
-        for (int reciever = 0; reciever <= MAX_POND_DEPTH; reciever++) {
-            Vec2 offset = getShadowOffset(caster, reciever);
-            lookBack[caster][reciever] = {(int8_t)-roundf(offset.x), (int8_t)-roundf(offset.y)};
-        }
+    sun_mask.setColorDepth(8);
+    sun_mask.createSprite(CANVAS_W + lroundf(maxOff.x), CANVAS_H + lroundf(maxOff.y));
+
+    for (int i = 0; i < MAX_POND_DEPTH + 1; i++) {
+        shiftFromSun[i] = toVec2i(getShadowOffset(i, MAX_POND_DEPTH));
     }
+// maybe precompute offsets
 }
 
-void Shadow::drawShadows(LGFX_Sprite &canvas) {
-    PondPixel *mask_buffer = (PondPixel *)shadow_mask.getBuffer();
+
+void Shadow::shadeFish(LGFX_Sprite &canvas, BoundingBox box, uint8_t depth) {
+    PondPixel *shadow_mask_buffer = (PondPixel *)shadow_mask.getBuffer();
+    uint8_t *sun_mask_buffer = (uint8_t *)sun_mask.getBuffer();
     u_int16_t *canvas_buffer = (u_int16_t *)canvas.getBuffer();
-    for (int y = 0; y < shadow_mask.height(); y++) {
-        for (int x = 0; x < shadow_mask.width(); x++) {
-            PondPixel& currMaskPixel = mask_buffer[y * (shadow_mask.width()) + x];
-            uint8_t recieverDepth = currMaskPixel.depth;
-            for (int k = 0; k < casterDepthCount; k++) {
-                int i = casterDepths[k];
-                if (i >= recieverDepth) continue;
-                int candidate_y = y + lookBack[i][recieverDepth].y;
-                int candidate_x = x + lookBack[i][recieverDepth].x;
+    auto [offX, offY] = shiftFromSun[depth];
 
-                if (candidate_y >= shadow_mask.height() || candidate_y < 0) continue;
-                if (candidate_x >= shadow_mask.width() || candidate_x < 0) continue;
+    int visibleMinX = std::max(box.minX, 0);
+    int visibleMinY = std::max(box.minY, 0);
+    int visibleMaxX = std::min(box.maxX, CANVAS_W - 1);
+    int visibleMaxY = std::min(box.maxY, CANVAS_H - 1);
 
-                PondPixel candidate = mask_buffer[candidate_y * (shadow_mask.width()) + candidate_x];
+    for (int y = visibleMinY; y <= visibleMaxY; y++) {
+        for (int x = visibleMinX; x <= visibleMaxX; x++) {
+            PondPixel &shadow_pixel = shadow_mask_buffer[y * shadow_mask.width() + x];
+            if (shadow_pixel.depth != depth) continue; // the shadow at this pixel is not for this fish/this level
+            if (shadow_pixel.shadowed == 1) continue; // we already processed this pixel for another same-depth fish
 
-                if (candidate.depth == i) {
-                    currMaskPixel.shadowed = 1;
-
-                    uint16_t colour = __builtin_bswap16(canvas_buffer[y * (shadow_mask.width()) + x]);
-
-                    canvas_buffer[y * shadow_mask.width() + x] = __builtin_bswap16(lerp565(colour, CASTER_SHADOW_COLOUR, getShadowStrength(candidate.depth, recieverDepth) / 255.0f * 0.4f));
-                    break;
-                }
+            auto casterDepth = sun_mask_buffer[(y + offY) * sun_mask.width() + x + offX];
+            if (casterDepth != 255) {
+                uint16_t colour = __builtin_bswap16(canvas_buffer[y * (shadow_mask.width()) + x]);
+                canvas_buffer[y * shadow_mask.width() + x] = __builtin_bswap16(lerp565(colour, CASTER_SHADOW_COLOUR, getShadowStrength(casterDepth, depth)));
+                shadow_pixel.shadowed = 1;
             }
+            
         }
     }
 }
 
-void Shadow::clear() {
+void Shadow::shadeFloor(LGFX_Sprite &canvas) {
+    PondPixel *shadow_mask_buffer = (PondPixel *)shadow_mask.getBuffer();
+    uint8_t *sun_mask_buffer = (uint8_t *)sun_mask.getBuffer();
+    u_int16_t *canvas_buffer = (u_int16_t *)canvas.getBuffer();
+
+    for (int y = 0; y < canvas.height(); y++) {
+        for (int x = 0; x < canvas.width(); x++) {
+            PondPixel &shadow_pixel = shadow_mask_buffer[y * shadow_mask.width() + x];
+            if (shadow_pixel.depth != MAX_POND_DEPTH) continue;
+                auto casterDepth = sun_mask_buffer[y * sun_mask.width() + x];
+                if (casterDepth != 255) {
+                    uint16_t colour = __builtin_bswap16(canvas_buffer[y * (shadow_mask.width()) + x]);
+                    canvas_buffer[y * shadow_mask.width() + x] = __builtin_bswap16(lerp565(colour, CASTER_SHADOW_COLOUR, getShadowStrength(casterDepth, MAX_POND_DEPTH)));
+                    shadow_pixel.shadowed = 1;
+                }
+        }
+    }
+}
+
+void Shadow::clearSun() {
+    memset(sun_mask.getBuffer(), 255, sun_mask.width() * sun_mask.height()); 
+}
+
+void Shadow::clearShadows() {
     PondPixel defaultPixel = {.depth = MAX_POND_DEPTH,.unused = 0, .shadowed = 0 };
     memset(shadow_mask.getBuffer(), defaultPixel.toByte(), shadow_mask.width() * shadow_mask.height()); 
 }

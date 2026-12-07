@@ -2,11 +2,13 @@
 #include <Arduino.h>
 #include <LovyanGFX.hpp>
 #include "vec2.hpp"
-#include "shadow.hpp"
 
 #include "spriteLoader.hpp"
 
+
+
 class Koi {
+    
 public:
   // --- Fish Spawn ---
   int depth = 0; 
@@ -30,13 +32,16 @@ public:
   static constexpr float BODY_WAVE_SPEED = 5.0f;  // how fast the wave travels down the body (radians per second)
   static constexpr float BODY_WAVE_LAG   = 0.7f;  // how far each segment trails the one in front (radians per segment)
 
+
+  BoundingBox box;
+
   // Call once in setup(), after the texture is loaded.
   void begin(SpriteLoader &texture, float pondWidth, float pondHeight);
 
   // Call once per frame: dt = seconds since last frame, t = seconds since boot.
   void update(float dt, float t);
   void drawFish(LGFX_Sprite &canvas);
-  void markDepth(LGFX_Sprite &canvas);
+  void markDepth(LGFX_Sprite &canvas, int offX = 0, int offY = 0);
 
 private:
   struct RowValues {
@@ -63,6 +68,7 @@ int16_t cornerScreenY[SpriteLoader::MAX_TEXTURE_HEIGHT + 1][SpriteLoader::MAX_TE
   Vec2 spriteToFish(float textureX, float textureY);
   RowValues spriteToFishRow(float textureY);
   Vec2 spriteToFishCol(float textureX, Koi::RowValues val);
+  
 
   // --- Pond ---
   float W = 0, H = 0;  // pond size
@@ -73,6 +79,7 @@ int16_t cornerScreenY[SpriteLoader::MAX_TEXTURE_HEIGHT + 1][SpriteLoader::MAX_TE
   float texelWidth  = 0.0f;
   uint16_t mainColour = 0;  // this fish's orange, picked in begin()
   uint16_t bodyColour = 0;  // this fish's orange, picked in begin()
+
 
 
   // --- Spine ---

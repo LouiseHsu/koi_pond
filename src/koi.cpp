@@ -1,6 +1,6 @@
 #include "koi.hpp"
 #include "colours.hpp"
-
+#include "shadow.hpp"
 
 
 // The orange painted in the TGA files. Texels this colour get swapped for
@@ -40,12 +40,22 @@ void Koi::update(float dt, float t) {
   moveHead(dt, t);
   moveBody();
 
+  box.minX = INT16_MAX;
+  box.minY = INT16_MAX;
+  box.maxX = INT16_MIN;
+  box.maxY = INT16_MIN;
+
   for (int row = 0; row <= texture->height(); row++) {
     RowValues values = spriteToFishRow(row);
     for (int column = 0; column <= texture->width(); column++) {
       Vec2 screenPoint = spriteToFishCol((float)column, values);
       cornerScreenX[row][column] = (int16_t)lroundf(screenPoint.x);
       cornerScreenY[row][column] = (int16_t)lroundf(screenPoint.y);
+
+      if (cornerScreenX[row][column] < box.minX) box.minX = cornerScreenX[row][column];
+      if (cornerScreenX[row][column] > box.maxX) box.maxX = cornerScreenX[row][column];
+      if (cornerScreenY[row][column] < box.minY) box.minY = cornerScreenY[row][column];
+      if (cornerScreenY[row][column] > box.maxY) box.maxY = cornerScreenY[row][column];
     }
   }
 }
@@ -188,15 +198,15 @@ Koi::RowValues Koi::spriteToFishRow(float y) {
     return worldPoint;
   }
 
-void Koi::markDepth(LGFX_Sprite &sprite) {
+void Koi::markDepth(LGFX_Sprite &sprite, int offX, int offY) {
  for (int row = 0; row < texture->height(); row++) {
     for (int column = 0; column < texture->width(); column++) {
       if (!texture->isOpaque(row, column)) continue;  // see-through
 
-      int16_t topLeftX     = cornerScreenX[row][column],         topLeftY     = cornerScreenY[row][column];
-      int16_t topRightX    = cornerScreenX[row][column + 1],     topRightY    = cornerScreenY[row][column + 1];
-      int16_t bottomLeftX  = cornerScreenX[row + 1][column],     bottomLeftY  = cornerScreenY[row + 1][column];
-      int16_t bottomRightX = cornerScreenX[row + 1][column + 1], bottomRightY = cornerScreenY[row + 1][column + 1];
+      int16_t topLeftX     = cornerScreenX[row][column] + offX,         topLeftY     = cornerScreenY[row][column] + offY;
+      int16_t topRightX    = cornerScreenX[row][column + 1] + offX,     topRightY    = cornerScreenY[row][column + 1] + offY;
+      int16_t bottomLeftX  = cornerScreenX[row + 1][column] + offX,     bottomLeftY  = cornerScreenY[row + 1][column] + offY;
+      int16_t bottomRightX = cornerScreenX[row + 1][column + 1] + offX, bottomRightY = cornerScreenY[row + 1][column + 1] + offY;
 
       PondPixel currPixel{};
       currPixel.depth = depth;

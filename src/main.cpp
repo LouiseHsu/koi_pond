@@ -58,9 +58,10 @@ LGFX_Sprite underwater(&tft);
 LGFX_Sprite screen(&tft);
 
 // --- Pond ---
+const int NUM_KOI = 5;
 SpriteLoader patternTextures[NUM_KOI_PATTERNS];
 WaterEffects water;
-Koi          kois[5];
+Koi          kois[NUM_KOI];
 Koi         *drawOrder[std::size(kois)];
 
 // --- Shadows ---
@@ -161,10 +162,7 @@ void setup() {
   water.begin();
 
   // --- Shadow ---
-  int koiDepths[std::size(kois)];
-  for (size_t i = 0; i < std::size(kois); i++) koiDepths[i] = kois[i].depth;
-  shadow.begin(koiDepths, std::size(kois));
-
+  shadow.begin();
 }
 
 void loop() {
@@ -194,11 +192,11 @@ void loop() {
   uint32_t afterSimulate = micros();
 
   // --- 2. Mark ---
-  shadow.clear();
+  shadow.clearShadows();
   for (Koi *koi : drawOrder) {
     koi->markDepth(shadow.shadow_mask);
   }
-  water.markLilyPadDepth(shadow.shadow_mask, t, dt);
+  water.markLilyPadDepth(shadow.shadow_mask);
   uint32_t afterMark = micros();
 
   // --- 3. Render ---
@@ -212,7 +210,38 @@ void loop() {
   uint32_t r2 = micros();
   water.drawLilyStems(underwater);
   uint32_t r3 = micros();
-  shadow.drawShadows(underwater);
+  shadow.clearSun();
+
+  // do the lily pads first, since they never get shadows
+  auto [padOffX, padOffY] = shadow.shiftFromSun[0];
+  water.markLilyPadDepth(shadow.sun_mask, padOffX, padOffY);
+  water.markLilyPadStemDepth(shadow.sun_mask, padOffX, padOffY);
+
+  int koi_index = NUM_KOI - 1;
+  while (koi_index >= 0) {
+    int curr_depth = drawOrder[koi_index]->depth;
+    int start_index = koi_index;
+
+    while (koi_index >=0 && drawOrder[koi_index]->depth == curr_depth) {
+      koi_index--;
+    } 
+    int end_index = koi_index + 1; // end of same depth group
+
+    for (int k = start_index; k >= end_index; k--) {
+      // draw shadows from pads, fish above on current depth fish
+      shadow.shadeFish(underwater, drawOrder[k]->box, curr_depth);
+    }
+
+    auto [fishOffX, fishOffY] = shadow.shiftFromSun[curr_depth];
+    for (int k = start_index; k >= end_index; k--) {
+      // mark the depth/shadows of the curr group fish for deeper fish
+      drawOrder[k]->markDepth(shadow.sun_mask, fishOffX, fishOffY);
+    }
+  }
+
+  shadow.shadeFloor(underwater);
+
+
   uint32_t r4 = micros();
   water.updateCausticsTop(underwater, shadow.shadow_mask, t);
   uint32_t afterRender = micros();

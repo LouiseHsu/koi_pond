@@ -251,11 +251,24 @@ void WaterEffects::drawLilyStems(LGFX_Sprite &canvas) {
 }
 
 
-void WaterEffects::markLilyPadDepth(LGFX_Sprite &canvas, float t, float dt) {
+void WaterEffects::markLilyPadDepth(LGFX_Sprite &canvas, int offX, int offY) {
   for (int i = 0; i < NUM_LILYPADS; i++) {
-    int pad_x = lilypads[i].position.x;
-    int pad_y = lilypads[i].position.y;
+    int pad_x = lilypads[i].position.x + offX;
+    int pad_y = lilypads[i].position.y + offY;
     markDepth(*lilypads[i].texture, canvas, pad_x, pad_y);
+  }
+}
+
+void WaterEffects::markLilyPadStemDepth(LGFX_Sprite &canvas, int offX, int offY) {
+  for (int i = 0; i < NUM_LILYPADS; i++) {
+    int pad_x = lilypads[i].position.x + offX;
+    int pad_y = lilypads[i].position.y + offY;
+    PondPixel currPixel{};
+    currPixel.depth = 0;
+    currPixel.shadowed = 0;
+    canvas.drawLine(lilypads[i].homePosition.x, lilypads[i].homePosition.y, pad_x, pad_y, 0);
+    canvas.drawLine(lilypads[i].homePosition.x + 1, lilypads[i].homePosition.y, pad_x + 1, pad_y, 0);
+    canvas.drawLine(lilypads[i].homePosition.x, lilypads[i].homePosition.y + 1, pad_x, pad_y + 1, 0);
   }
 }
 

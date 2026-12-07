@@ -8,14 +8,19 @@ struct PixelOffset { int8_t x, y; };
 
 class Shadow {
     public:
-        static constexpr Vec3 SUNLIGHT_DIR = {1.0f, 1.0f, 1.0f};
+        static constexpr Vec3 SUNLIGHT_DIR = {0.8f, 0.8f, 1.0f};
         LGFX_Sprite shadow_mask;
+        LGFX_Sprite sun_mask;
+        Vec2i shiftFromSun[MAX_POND_DEPTH + 1];
 
-        static byte getShadowStrength(int casterDepth, int recieverDepth);
+        static float getShadowStrength(int casterDepth, int recieverDepth);
         // depths: the koi depths (pads at 0 are added automatically). Repeats are fine.
-        void begin(const int *depths, int count);
-        void drawShadows(LGFX_Sprite &canvas);
-        void clear();
+        void begin();
+        // void drawShadows(LGFX_Sprite &canvas);
+        void clearShadows();
+        void clearSun();
+        void shadeFish(LGFX_Sprite &canvas, BoundingBox box, uint8_t depth);
+        void shadeFloor(LGFX_Sprite &canvas);
 
         static Vec2 getShadowOffset(int casterDepth, int recieverDepth) {
             int z_offset = recieverDepth - casterDepth;
@@ -24,10 +29,7 @@ class Shadow {
         }
 
     private:
-        PixelOffset lookBack[MAX_POND_DEPTH + 1][MAX_POND_DEPTH + 1];
 
-        int casterDepths[MAX_POND_DEPTH + 1];
-        int casterDepthCount = 0;
 };
 
 struct PondPixel {

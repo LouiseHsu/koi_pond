@@ -48,7 +48,8 @@ public:
 
   // --- Lily pads ---
   void updateLilyPads(float dt);
-  void markLilyPadDepth(LGFX_Sprite &canvas, float t, float dt);
+  void markLilyPadDepth(LGFX_Sprite &canvas, int offX = 0, int offY = 0);
+  void markLilyPadStemDepth(LGFX_Sprite &canvas, int offX, int offY);
   void drawLilyPads(LGFX_Sprite &canvas, float t, float dt);
   void drawLilyStems(LGFX_Sprite &canvas);
 

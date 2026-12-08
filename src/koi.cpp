@@ -199,21 +199,27 @@ Koi::RowValues Koi::spriteToFishRow(float y) {
   }
 
 void Koi::markDepth(LGFX_Sprite &sprite, int offX, int offY) {
- for (int row = 0; row < texture->height(); row++) {
-    for (int column = 0; column < texture->width(); column++) {
-      if (!texture->isOpaque(row, column)) continue;  // see-through
+  PondPixel currPixel{};
+  currPixel.depth = depth;
+  currPixel.shadowed = 0;
+  uint8_t pixelByte = currPixel.toByte();
 
-      int16_t topLeftX     = cornerScreenX[row][column] + offX,         topLeftY     = cornerScreenY[row][column] + offY;
-      int16_t topRightX    = cornerScreenX[row][column + 1] + offX,     topRightY    = cornerScreenY[row][column + 1] + offY;
-      int16_t bottomLeftX  = cornerScreenX[row + 1][column] + offX,     bottomLeftY  = cornerScreenY[row + 1][column] + offY;
-      int16_t bottomRightX = cornerScreenX[row + 1][column + 1] + offX, bottomRightY = cornerScreenY[row + 1][column + 1] + offY;
+  for (int row = 0; row < texture->height(); row++) {
+    int startRun = 0;
+    for (int column = 0; column <= texture->width(); column++) {
+      if (column < texture->width() && texture->isOpaque(row, column)) continue;
 
-      PondPixel currPixel{};
-      currPixel.depth = depth;
-      currPixel.shadowed = 0;
+      int endRun = column;
+      if (endRun > startRun) {
+        int16_t topLeftX     = cornerScreenX[row][startRun] + offX,     topLeftY     = cornerScreenY[row][startRun] + offY;
+        int16_t topRightX    = cornerScreenX[row][endRun] + offX,       topRightY    = cornerScreenY[row][endRun] + offY;
+        int16_t bottomLeftX  = cornerScreenX[row + 1][startRun] + offX, bottomLeftY  = cornerScreenY[row + 1][startRun] + offY;
+        int16_t bottomRightX = cornerScreenX[row + 1][endRun] + offX,   bottomRightY = cornerScreenY[row + 1][endRun] + offY;
 
-      sprite.fillTriangle(topLeftX, topLeftY, topRightX,    topRightY,    bottomRightX, bottomRightY, currPixel.toByte());
-      sprite.fillTriangle(topLeftX, topLeftY, bottomRightX, bottomRightY, bottomLeftX,  bottomLeftY,  currPixel.toByte());
+        sprite.fillTriangle(topLeftX, topLeftY, topRightX,    topRightY,    bottomRightX, bottomRightY, pixelByte);
+        sprite.fillTriangle(topLeftX, topLeftY, bottomRightX, bottomRightY, bottomLeftX,  bottomLeftY,  pixelByte);
+      }
+      startRun = column + 1;
     }
   }
 }

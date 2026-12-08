@@ -19,7 +19,9 @@ void Shadow::begin()
 
     for (int i = 0; i < MAX_POND_DEPTH + 1; i++) {
         shiftFromSun[i] = toVec2i(getShadowOffset(i, MAX_POND_DEPTH));
+        shadowAlpha[i] = getShadowStrength(0, i) * 255;
     }
+    
 // maybe precompute offsets
 }
 
@@ -44,7 +46,7 @@ void Shadow::shadeFish(LGFX_Sprite &canvas, BoundingBox box, uint8_t depth) {
             auto casterDepth = sun_mask_buffer[(y + offY) * sun_mask.width() + x + offX];
             if (casterDepth != 255) {
                 uint16_t colour = __builtin_bswap16(canvas_buffer[y * (shadow_mask.width()) + x]);
-                canvas_buffer[y * shadow_mask.width() + x] = __builtin_bswap16(lerp565(colour, CASTER_SHADOW_COLOUR, getShadowStrength(casterDepth, depth)));
+                canvas_buffer[y * shadow_mask.width() + x] = __builtin_bswap16(lerp565fast(colour, CASTER_SHADOW_COLOUR, shadowAlpha[depth - casterDepth]));
                 shadow_pixel.shadowed = 1;
             }
             
@@ -64,7 +66,7 @@ void Shadow::shadeFloor(LGFX_Sprite &canvas) {
                 auto casterDepth = sun_mask_buffer[y * sun_mask.width() + x];
                 if (casterDepth != 255) {
                     uint16_t colour = __builtin_bswap16(canvas_buffer[y * (shadow_mask.width()) + x]);
-                    canvas_buffer[y * shadow_mask.width() + x] = __builtin_bswap16(lerp565(colour, CASTER_SHADOW_COLOUR, getShadowStrength(casterDepth, MAX_POND_DEPTH)));
+                    canvas_buffer[y * shadow_mask.width() + x] = __builtin_bswap16(lerp565fast(colour, CASTER_SHADOW_COLOUR, shadowAlpha[MAX_POND_DEPTH - casterDepth]));
                     shadow_pixel.shadowed = 1;
                 }
         }

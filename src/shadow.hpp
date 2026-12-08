@@ -12,6 +12,7 @@ class Shadow {
         LGFX_Sprite shadow_mask;
         LGFX_Sprite sun_mask;
         Vec2i shiftFromSun[MAX_POND_DEPTH + 1];
+        uint8_t shadowAlpha[MAX_POND_DEPTH + 1];
 
         static float getShadowStrength(int casterDepth, int recieverDepth);
         // depths: the koi depths (pads at 0 are added automatically). Repeats are fine.

@@ -77,26 +77,27 @@ void WaterEffects::updateRipples() {
   for (int y = 0; y < WATER_H; y++) {
     for (int x = 0; x < WATER_W; x++) {
       // lol
-      int up = y > 0 ? cur[x][y - 1] : 0;
-      int down = y < (WATER_H - 1) ? cur[x][y + 1] : 0;
-      int left = x > 0 ? cur[x - 1][y] : 0;
-      int right = x < (WATER_W - 1) ? cur[x + 1][y] : 0;
-      int upleft = y > 0 && x > 0 ? cur[x - 1][y - 1] : 0;
-      int downright = x < (WATER_W - 1) && y < (WATER_H - 1) ? cur[x + 1][y + 1] : 0;
-      int downleft = y < (WATER_H - 1) && x > 0 ? cur[x - 1][y + 1] : 0;
-      int upright = y > 0 && x < (WATER_W - 1) ? cur[x + 1][y - 1] : 0;
+        int up = y > 0 ? cur[x][y - 1] : 0;
+        int down = y < (WATER_H - 1) ? cur[x][y + 1] : 0;
+        int left = x > 0 ? cur[x - 1][y] : 0;
+        int right = x < (WATER_W - 1) ? cur[x + 1][y] : 0;
+        int upleft = y > 0 && x > 0 ? cur[x - 1][y - 1] : 0;
+        int downright = x < (WATER_W - 1) && y < (WATER_H - 1) ? cur[x + 1][y + 1] : 0;
+        int downleft = y < (WATER_H - 1) && x > 0 ? cur[x - 1][y + 1] : 0;
+        int upright = y > 0 && x < (WATER_W - 1) ? cur[x + 1][y - 1] : 0;
 
-      float borderDamp = 1;
-      float borderThickness = 3.0f;
-      prev[x][y] = (left + right + up + down + upleft + downright + downleft + upright) / 4 - prev[x][y];
-      if (x < borderThickness || x > WATER_W - borderThickness - 1 || y < borderThickness || y > WATER_H - borderThickness - 1) {
-        int dist = std::min(std::min(abs(x - (WATER_W - 1)), x), std::min(abs(y - (WATER_H - 1)), y));
-        borderDamp = (dist/borderThickness * 0.1 ) + 0.9;
-      }
-      int damp = prev[x][y] / 32;
-
-      if (damp == 0 && prev[x][y] != 0) damp = (prev[x][y] > 0) ? 1 : -1;
-      prev[x][y] = borderDamp * (prev[x][y] - damp);
+        constexpr int borderThickness = 3;
+        int val = (left + right + up + down + upleft + downright + downleft + upright) / 4 - prev[x][y];
+        int damp = val / 32;
+        if (damp == 0 && val != 0) damp = (val > 0) ? 1 : -1;
+        val -= damp;
+  
+        if (x < borderThickness || x >= WATER_W - borderThickness ||
+            y < borderThickness || y >= WATER_H - borderThickness) {
+        int dist = std::min({x, WATER_W - 1 - x, y, WATER_H - 1 - y});
+        val = (int)(val * (dist * (0.1f / borderThickness) + 0.9f));
+        }
+    prev[x][y] = val;
     }
   }
   now = 1 - now;
@@ -130,6 +131,9 @@ void WaterEffects::updateCausticsBottom(LGFX_Sprite &canvas, float t) {
   int offsetBx = (int)(t * SHEET_B_SPEED_X);
   int offsetBy = (int)(t * SHEET_B_SPEED_Y);
 
+  auto swappedBrightCaustic = __builtin_bswap16(BRIGHT_CAUSTIC_COLOUR);
+  auto swappedSoftCaustic = __builtin_bswap16(SOFT_CAUSTIC_COLOUR);
+
   int textureW = causticTexture.width();
   int textureH = causticTexture.height();
 
@@ -141,8 +145,8 @@ void WaterEffects::updateCausticsBottom(LGFX_Sprite &canvas, float t) {
       bool a = isLight(rowA, wrapIndex(x + offsetAx, textureW));
       bool b = isLight(rowB, wrapIndex(x + offsetBx, textureW));
 
-      if (a && b)      canvas.drawPixel(x, y, BRIGHT_CAUSTIC_COLOUR);  // lines cross
-      else if (a || b) canvas.drawPixel(x, y, SOFT_CAUSTIC_COLOUR);   // one line
+      if (a && b)      canvas_buffer[y * CANVAS_W + x] = swappedBrightCaustic;  // lines cross
+      else if (a || b) canvas_buffer[y * CANVAS_W + x] = swappedSoftCaustic;  // lines cross
     }
   }
 }
@@ -150,6 +154,7 @@ void WaterEffects::updateCausticsBottom(LGFX_Sprite &canvas, float t) {
 void WaterEffects::updateCausticsTop(LGFX_Sprite &canvas, LGFX_Sprite &shadows, float t) {
   uint16_t brightColour = lerp565(POND_COLOUR, TFT_WHITE, 0.85);
   PondPixel *mask_buffer = (PondPixel *)shadows.getBuffer();
+  uint16_t *canvas_buffer = (uint16_t *)canvas.getBuffer();
   //how far each sheet has drifted by now
   int offsetAx = (int)(t * SHEET_A_SPEED_X);
   int offsetAy = (int)(t * SHEET_A_SPEED_Y);
@@ -165,19 +170,18 @@ void WaterEffects::updateCausticsTop(LGFX_Sprite &canvas, LGFX_Sprite &shadows, 
     int rowB = wrapIndex(y + offsetBy, textureH);
 
     for (int x = 0; x < canvas.width(); x++) {
+      if (mask_buffer[y * canvas.width() + x].depth == MAX_POND_DEPTH || mask_buffer[y * canvas.width() + x].shadowed) continue;
       bool a = isLight(rowA, wrapIndex(x + offsetAx, textureW));
       bool b = isLight(rowB, wrapIndex(x + offsetBx, textureW));
       if (!(a && b)) continue;
 
-      uint16_t currPixel = canvas.readPixel(x, y);
+      uint16_t currPixel = __builtin_bswap16(canvas_buffer[y * canvas.width() + x]);      
       if (currPixel == brightColour) continue;
       if (currPixel == SOFT_CAUSTIC_COLOUR) continue;
       if (currPixel == POND_COLOUR) continue;
       if (mask_buffer[y * shadows.width() + x].shadowed & 1) continue;
 
-      canvas.drawPixel(x, y, lerp565(currPixel, brightColour, 0.6));
-
-
+      canvas_buffer[y * canvas.width() + x] = __builtin_bswap16(lerp565fast(currPixel, brightColour, (int)(0.6f * 255)));
     }
   }
 }
@@ -187,8 +191,7 @@ void WaterEffects::updateCausticsTop(LGFX_Sprite &canvas, LGFX_Sprite &shadows, 
 // =============================================================================
 
 void WaterEffects::updatePhase(float dt) {
-  phase += 1 * dt;
-  if (phase > TWO_PI) phase -= TWO_PI;
+  phase += dt;
 }
 
 void WaterEffects::updateLilyPads(float dt, std::span<Koi> kois) {
@@ -223,8 +226,8 @@ void WaterEffects::updateLilyPads(float dt, std::span<Koi> kois) {
         }
     }
 
-    Vec2 target = {pad.homePosition.x + sinf(phase) + pad.wanderSpeedX * sinf(pad.wanderSpeedX * phase),
-                   pad.homePosition.y + sinf(phase) + pad.wanderSpeedY * sinf(pad.wanderSpeedY * phase)};
+    Vec2 target = {pad.homePosition.x + sinf(phase) + 1.5f * sinf(pad.wanderSpeedX * 0.5f * phase),
+                pad.homePosition.y + sinf(phase) + 1.5f * sinf(pad.wanderSpeedY * 0.5f * phase)};
     pad.velocity += (target - pad.position) * 3.7f * dt;
 
     int velocity_threshold = 5;
@@ -232,7 +235,7 @@ void WaterEffects::updateLilyPads(float dt, std::span<Koi> kois) {
 
     if (velocity_len > velocity_threshold && !pad.firedRipple) {
         Vec2 unitDir = pad.velocity / velocity_len;
-        startRippleAt(pad.position.x + unitDir.x * padR, pad.position.y + unitDir.y * padR, 100);
+        startRippleAt(pad.position.x, pad.position.y, 75);
         pad.firedRipple = true;
     }
 
@@ -367,7 +370,7 @@ void WaterEffects::drawSurface(LGFX_Sprite &underwater, LGFX_Sprite &screen) {
 
       int facing = (slopeX + slopeY);
       uint16_t target = (facing > 0) ? BRIGHT_CAUSTIC_COLOUR : POND_SHADOW_COLOUR;
-      float    amount = (facing == 0) ? 0.0f : std::min((std::abs(facing) * 0.01f), 0.4f);
+      uint8_t alpha = std::min(std::abs(facing) * 3, 102);
 
       int dx = slopeX >> 6;
       int dy = slopeY >> 6;
@@ -377,7 +380,7 @@ void WaterEffects::drawSurface(LGFX_Sprite &underwater, LGFX_Sprite &screen) {
           int sx = x * 2 + px, sy = y * 2 + py;
           uint16_t colour = __builtin_bswap16(src[(std::clamp(sy + dy, 0, CANVAS_H - 1)) * CANVAS_W + (std::clamp(sx + dx, 0, CANVAS_W - 1))]);
 
-          dst[sy * CANVAS_W + sx] = __builtin_bswap16(lerp565(colour, target, amount));
+          dst[sy * CANVAS_W + sx] = __builtin_bswap16(lerp565fast(colour, target, alpha));
         }
       }
     }

@@ -43,6 +43,10 @@ public:
   void drawFish(LGFX_Sprite &canvas);
   void markDepth(LGFX_Sprite &canvas, int offX = 0, int offY = 0);
 
+  // Helpers
+  Vec2 headingDir() const { return jointAngles[0]; }
+  Vec2 headPos() const { return joints[0]; }
+
 private:
   struct RowValues {
     Vec2  spinePoint;           // where this row crosses the spine

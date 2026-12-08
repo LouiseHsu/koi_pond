@@ -57,8 +57,9 @@ void WaterEffects::copyTextureToSprite(const SpriteLoader &texture, LGFX_Sprite 
 void WaterEffects::startRippleAt(int canvas_x, int canvas_y, int16_t strength) {
   // pass in canvas coords, convert to water coords
   int16_t (*cur)[WATER_H]  = water[now];
-  int x = canvas_x / 2;
-  int y = canvas_y / 2;
+  
+  int x = std::clamp(canvas_x / 2, 1, WATER_W  - 2);
+  int y = std::clamp(canvas_y / 2, 1, WATER_H  - 2);
   cur[x][y] += strength;
   cur[x + 1][y] += strength/2;
   cur[x - 1][y] += strength/2;
@@ -123,6 +124,7 @@ bool WaterEffects::isLight(int row, int column) {
 }
 
 void WaterEffects::updateCausticsBottom(LGFX_Sprite &canvas, float t) {
+  uint16_t *canvas_buffer = (uint16_t *)canvas.getBuffer();
   int offsetAx = (int)(t * SHEET_A_SPEED_X);
   int offsetAy = (int)(t * SHEET_A_SPEED_Y);
   int offsetBx = (int)(t * SHEET_B_SPEED_X);
@@ -189,8 +191,10 @@ void WaterEffects::updatePhase(float dt) {
   if (phase > TWO_PI) phase -= TWO_PI;
 }
 
-void WaterEffects::updateLilyPads(float dt) {
+void WaterEffects::updateLilyPads(float dt, std::span<Koi> kois) {
   updatePhase(dt);
+
+  auto koiHeads = kois | std::views::transform([](const Koi &k) { return std::pair{k.headingDir(), k.headPos()}; });
 
   for (int i = 0; i < NUM_LILYPADS; i++) {
     LilyPad& pad = lilypads[i];
@@ -204,9 +208,37 @@ void WaterEffects::updateLilyPads(float dt) {
                         slopeY / (1 + abs(slopeY) / max_push) * dt * gain};
     pad.velocity -= water_push;
 
+    float padR = pad.texture->width() * 0.5f;
+    float padSq = padR * padR;
+    for (auto head : koiHeads) {
+        Vec2 headPos = head.second;
+        float dx = headPos.x - pad.position.x;
+        float dy = headPos.y - pad.position.y;
+
+        float distSq = (dx * dx) + (dy * dy);
+
+        float koi_push = 150.0f;
+        if (distSq <= padSq) {
+            pad.velocity -= (Vec2)head.first * koi_push * dt;
+        }
+    }
+
     Vec2 target = {pad.homePosition.x + sinf(phase) + pad.wanderSpeedX * sinf(pad.wanderSpeedX * phase),
                    pad.homePosition.y + sinf(phase) + pad.wanderSpeedY * sinf(pad.wanderSpeedY * phase)};
     pad.velocity += (target - pad.position) * 3.7f * dt;
+
+    int velocity_threshold = 5;
+    float velocity_len = length(pad.velocity);
+
+    if (velocity_len > velocity_threshold && !pad.firedRipple) {
+        Vec2 unitDir = pad.velocity / velocity_len;
+        startRippleAt(pad.position.x + unitDir.x * padR, pad.position.y + unitDir.y * padR, 100);
+        pad.firedRipple = true;
+    }
+
+    if (velocity_len < 1.5f) {
+        pad.firedRipple = false;
+    }
 
     pad.position = pad.position + pad.velocity * dt;
     

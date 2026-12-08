@@ -176,15 +176,15 @@ void loop() {
 
   // --- 1. Simulate ---
   water.updateRipples();
-  water.updateLilyPads(dt);
+  water.updateLilyPads(dt, kois);
   water.dampUnderLilypads();
 
-  // temp temp temp
-  nextPoke -= dt;
-  if (nextPoke < 0.0f) {
-    water.startRippleAt((int)random(2, CANVAS_W - 3), (int)random(2, CANVAS_H - 3), 300);
-    nextPoke = random(0.0f, 5.0f);
-  }
+  // // temp temp temp
+  // nextPoke -= dt;
+  // if (nextPoke < 0.0f) {
+  //   water.startRippleAt((int)random(2, CANVAS_W - 3), (int)random(2, CANVAS_H - 3), 300);
+  //   nextPoke = random(0.0f, 5.0f);
+  // }
 
   for (Koi *koi : drawOrder) {
     koi->update(dt, t);

@@ -5,6 +5,8 @@
 #include "vec2.hpp"
 #include "lilypads.h"
 #include "shadow.hpp"
+#include "koi.hpp"
+#include <ranges>
 
 struct LilyPad {
   SpriteLoader *texture = nullptr;
@@ -13,13 +15,12 @@ struct LilyPad {
   Vec2 velocity = {0, 0};
   float wanderSpeedX;
   float wanderSpeedY;
+  bool firedRipple = false;
 };
 
 class WaterEffects {
 public:
   // --- Caustic drift (pixels per second) ---
-  // Two copies ("sheets") of the caustic texture drift different ways. Where
-  // their lines cross, the light is brighter, so the pattern shimmers.
   static constexpr float SHEET_A_SPEED_X =  3.0f;
   static constexpr float SHEET_A_SPEED_Y =  1.0f;
   static constexpr float SHEET_B_SPEED_X = -1.0f;
@@ -33,7 +34,6 @@ public:
   static constexpr int WATER_W = CANVAS_W / 2;
   static constexpr int WATER_H = CANVAS_H / 2;
 
-  // Call once in setup(). Loads the caustic texture and builds the tile sprite.
   void begin();
 
   // --- Ripples ---
@@ -47,7 +47,7 @@ public:
   void updateCausticsTop(LGFX_Sprite &canvas, LGFX_Sprite &shadows, float t);
 
   // --- Lily pads ---
-  void updateLilyPads(float dt);
+  void updateLilyPads(float dt, std::span<Koi> kois);
   void markLilyPadDepth(LGFX_Sprite &canvas, int offX = 0, int offY = 0);
   void markLilyPadStemDepth(LGFX_Sprite &canvas, int offX, int offY);
   void drawLilyPads(LGFX_Sprite &canvas, float t, float dt);

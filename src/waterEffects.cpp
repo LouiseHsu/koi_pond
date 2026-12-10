@@ -6,6 +6,19 @@
 static constexpr uint16_t SOFT_CAUSTIC_COLOUR   = lerp565(POND_COLOUR, TFT_WHITE, WaterEffects::SOFT_CAUSTIC_AMOUNT);
 static constexpr uint16_t BRIGHT_CAUSTIC_COLOUR = lerp565(POND_COLOUR, TFT_WHITE, WaterEffects::BRIGHT_CAUSTIC_AMOUNT);
 
+
+
+bool isPointInCircle(Vec2 point, Vec2 center, float radius) {
+    float dx = point.x - center.x;
+    float dy = point.y - center.y;
+    
+    float distanceSquared = (dx * dx) + (dy * dy);
+    float radiusSquared = radius * radius;
+    
+    // Use <= to include the edge, or < for strictly inside
+    return distanceSquared <= radiusSquared;
+}
+
 // =============================================================================
 // Setup
 // =============================================================================
@@ -197,35 +210,26 @@ void WaterEffects::updatePhase(float dt) {
 void WaterEffects::updateLilyPads(float dt, std::span<Koi> kois) {
   updatePhase(dt);
 
+  // get head direction and position of all koi
   auto koiHeads = kois | std::views::transform([](const Koi &k) { return std::pair{k.headingDir(), k.headPos()}; });
 
   for (int i = 0; i < NUM_LILYPADS; i++) {
     LilyPad& pad = lilypads[i];
-
-    Vec2 pad_water_pos =  pad.position / 2;
-    int slopeX, slopeY;
-    slopeAt((int)pad_water_pos.x, (int)pad_water_pos.y, slopeX, slopeY);
     float max_push = 30;
     int gain = 50;
-    Vec2 water_push = {slopeX / (1 + abs(slopeX) / max_push) * dt * gain, 
-                        slopeY / (1 + abs(slopeY) / max_push) * dt * gain};
-    pad.velocity -= water_push;
+    pad.velocity -= waterPushAt(pad.position, dt, max_push, gain);
 
+    // check if koi head is in pad for nudge
     float padR = pad.texture->width() * 0.5f;
-    float padSq = padR * padR;
     for (auto head : koiHeads) {
         Vec2 headPos = head.second;
-        float dx = headPos.x - pad.position.x;
-        float dy = headPos.y - pad.position.y;
-
-        float distSq = (dx * dx) + (dy * dy);
-
         float koi_push = 150.0f;
-        if (distSq <= padSq) {
+        if (isPointInCircle(headPos, pad.position, padR)) {
             pad.velocity -= (Vec2)head.first * koi_push * dt;
         }
     }
 
+    // passive wobble
     Vec2 target = {pad.homePosition.x + sinf(phase) + 1.5f * sinf(pad.wanderSpeedX * 0.5f * phase),
                 pad.homePosition.y + sinf(phase) + 1.5f * sinf(pad.wanderSpeedY * 0.5f * phase)};
     pad.velocity += (target - pad.position) * 3.7f * dt;
@@ -234,8 +238,7 @@ void WaterEffects::updateLilyPads(float dt, std::span<Koi> kois) {
     float velocity_len = length(pad.velocity);
 
     if (velocity_len > velocity_threshold && !pad.firedRipple) {
-        Vec2 unitDir = pad.velocity / velocity_len;
-        startRippleAt(pad.position.x, pad.position.y, 75);
+        startRippleAt(pad.position.x, pad.position.y, 100);
         pad.firedRipple = true;
     }
 
@@ -245,6 +248,7 @@ void WaterEffects::updateLilyPads(float dt, std::span<Koi> kois) {
 
     pad.position = pad.position + pad.velocity * dt;
     
+    // spring back to home
     float stemLength = 7.0f;
     Vec2 centreOffset = pad.position - pad.homePosition;
     if ((centreOffset.x * centreOffset.x) + (centreOffset.y * centreOffset.y) > stemLength * stemLength) {
@@ -255,6 +259,47 @@ void WaterEffects::updateLilyPads(float dt, std::span<Koi> kois) {
         pad.velocity *= (1 - 2 * dt);
     }
   }
+}
+
+Vec2 WaterEffects::waterPushAt(Vec2 pos, float dt, float maxPush, float gain) {
+    Vec2 waterPos = pos/2;
+    int slopeX, slopeY;
+    
+    slopeAt((int)waterPos.x, (int)waterPos.y, slopeX, slopeY);
+    return {slopeX / (1 + abs(slopeX) / maxPush) * dt * gain, 
+                slopeY / (1 + abs(slopeY) / maxPush) * dt * gain};
+}
+
+
+void WaterEffects::updatePellets(float dt) {
+    float max_push = 30.0f;
+    float gain = 40.0f;
+    for (Pellet &pellet : pellets) {
+        if (!pellet.active) continue;
+        pellet.velocity -= waterPushAt(pellet.position, dt, max_push, gain);
+        pellet.velocity *= (1.0f - 2.0f * dt);
+        pellet.position = pellet.position + pellet.velocity * dt;
+
+        if (pellet.position.x < 1.0f || pellet.position.x > CANVAS_W) {
+            pellet.position.x = std::clamp(pellet.position.x, 1.0f, (float)(CANVAS_W));
+            pellet.velocity.x *= -1.0f;
+        }
+        if (pellet.position.y < 1.0f || pellet.position.y > CANVAS_H) {
+            pellet.position.y = std::clamp(pellet.position.y, 1.0f, (float)(CANVAS_H));
+            pellet.velocity.y *= -1.0f;
+        }
+
+        for (const LilyPad &pad : lilypads) {
+            if (length(pellet.position - pad.position) < (pad.texture->width() * 0.5f + pellet.radius)) {
+                Vec2 directionToPad = normalize(pellet.position - pad.position);
+                pellet.position = pad.position + (directionToPad  * (pad.texture->width() * 0.5f + pellet.radius));
+                pellet.velocity = directionToPad * length(pellet.velocity) * 0.3f;
+            }
+        }
+    }
+}
+
+void WaterEffects::markPelletDepth(LGFX_Sprite &canvas, int offX, int offY) {
 }
 
 void WaterEffects::dampUnderLilypads(){
@@ -272,7 +317,7 @@ void WaterEffects::dampUnderLilypads(){
             }
             if (x + (int)pad_water_pos.x > WATER_W - 1 || x + (int)pad_water_pos.x < 0) continue;
             if (y + (int)pad_water_pos.y > WATER_H - 1 || y + (int)pad_water_pos.y < 0) continue;
-            cur[x + (int)pad_water_pos.x][y + (int)pad_water_pos.y] *= 0.90;
+            cur[x + (int)pad_water_pos.x][y + (int)pad_water_pos.y] *= 0.90f;
         }
     }
   }
@@ -285,12 +330,42 @@ void WaterEffects::drawLilyStems(LGFX_Sprite &canvas) {
     }
 }
 
+void WaterEffects::dropPellets() {
+    for (Pellet &pellet : pellets) {
+        if (pellet.active) continue;
+        // find first inactive pellet slot
+        while (!pellet.active) {
+            pellet.active = true;
 
-void WaterEffects::markLilyPadDepth(LGFX_Sprite &canvas, int offX, int offY) {
+            // keep trying to get a position until it doesnt overlap any pad
+            pellet.position = {(int)random(2, CANVAS_W - 3), (int)random(2, CANVAS_H - 3)};
+            for (LilyPad pad : lilypads) {
+                if (!isPointInCircle(pellet.position, pad.position, pad.texture->width() / 2)) continue;
+                pellet.active = false;
+            }
+        }
+        startRippleAt(pellet.position.x, pellet.position.y, 120);
+        return;
+    }
+}
+
+void WaterEffects::drawPellets(LGFX_Sprite &canvas) {
+    for (Pellet pellet : pellets) {
+        if (pellet.active) 
+            pellet.draw(canvas);
+    }
+}
+
+void WaterEffects::markLilyPadAndPelletDepth(LGFX_Sprite &canvas, int offX, int offY) {
   for (int i = 0; i < NUM_LILYPADS; i++) {
     int pad_x = lilypads[i].position.x + offX;
     int pad_y = lilypads[i].position.y + offY;
     markDepth(*lilypads[i].texture, canvas, pad_x, pad_y);
+  }
+
+  for (const Pellet &pellet : pellets) {
+    if (pellet.active) 
+    canvas.fillRect((int)pellet.position.x + offX, (int)pellet.position.y + offY, 2, 2, 0);
   }
 }
 
@@ -298,9 +373,6 @@ void WaterEffects::markLilyPadStemDepth(LGFX_Sprite &canvas, int offX, int offY)
   for (int i = 0; i < NUM_LILYPADS; i++) {
     int pad_x = lilypads[i].position.x + offX;
     int pad_y = lilypads[i].position.y + offY;
-    PondPixel currPixel{};
-    currPixel.depth = 0;
-    currPixel.shadowed = 0;
     canvas.drawLine(lilypads[i].homePosition.x, lilypads[i].homePosition.y, pad_x, pad_y, 0);
     canvas.drawLine(lilypads[i].homePosition.x + 1, lilypads[i].homePosition.y, pad_x + 1, pad_y, 0);
     canvas.drawLine(lilypads[i].homePosition.x, lilypads[i].homePosition.y + 1, pad_x, pad_y + 1, 0);
@@ -349,6 +421,7 @@ void WaterEffects::markDepth(const SpriteLoader &texture, LGFX_Sprite &canvas, i
   }
 }
 
+
 // =============================================================================
 // Surface
 // =============================================================================
@@ -386,10 +459,4 @@ void WaterEffects::drawSurface(LGFX_Sprite &underwater, LGFX_Sprite &screen) {
     }
   }
 }
-
-
-
-// =============================================================================
-// Helper
-// =============================================================================
 

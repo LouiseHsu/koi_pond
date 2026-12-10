@@ -125,6 +125,8 @@ void reportFrameTimes() {
 // =============================================================================
 
 void setup() {
+  pinMode(7, INPUT_PULLUP);
+
   Serial.begin(115200);
   Serial.setTxTimeoutMs(0);
   randomSeed(esp_random());
@@ -177,8 +179,16 @@ void loop() {
   // --- 1. Simulate ---
   water.updateRipples();
   water.updateLilyPads(dt, kois);
+  water.updatePellets(dt);
   water.dampUnderLilypads();
 
+  static int lastSW = HIGH;
+  int sw = digitalRead(7);
+  if (sw == LOW && lastSW == HIGH) {
+    Serial.println("BUTTON PRESSED!");
+    water.dropPellets();
+  }
+  lastSW = sw;
   // // temp temp temp
   // nextPoke -= dt;
   // if (nextPoke < 0.0f) {
@@ -196,7 +206,7 @@ void loop() {
   for (Koi *koi : drawOrder) {
     koi->markDepth(shadow.shadow_mask);
   }
-  water.markLilyPadDepth(shadow.shadow_mask);
+  water.markLilyPadAndPelletDepth(shadow.shadow_mask);
   uint32_t afterMark = micros();
 
   // --- 3. Render ---
@@ -214,7 +224,7 @@ void loop() {
 
   // do the lily pads first, since they never get shadows
   auto [padOffX, padOffY] = shadow.shiftFromSun[0];
-  water.markLilyPadDepth(shadow.sun_mask, padOffX, padOffY);
+  water.markLilyPadAndPelletDepth(shadow.sun_mask, padOffX, padOffY);
   water.markLilyPadStemDepth(shadow.sun_mask, padOffX, padOffY);
 
   int koi_index = NUM_KOI - 1;
@@ -255,6 +265,7 @@ void loop() {
 
   // --- 4. Surface/caustics ---
   water.drawSurface(underwater, screen);
+  water.drawPellets(screen);
   water.drawLilyPads(screen, t, dt);
   screen.pushRotateZoom(&tft, 120, 160, 0, 2, 2);
   uint32_t afterSurface = micros();

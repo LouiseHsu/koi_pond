@@ -4,6 +4,7 @@
 #include "pondConfig.hpp"
 #include "vec2.hpp"
 #include "lilypads.h"
+#include "pellet.hpp"
 #include "shadow.hpp"
 #include "koi.hpp"
 #include <ranges>
@@ -48,10 +49,15 @@ public:
 
   // --- Lily pads ---
   void updateLilyPads(float dt, std::span<Koi> kois);
-  void markLilyPadDepth(LGFX_Sprite &canvas, int offX = 0, int offY = 0);
+  void markLilyPadAndPelletDepth(LGFX_Sprite &canvas, int offX = 0, int offY = 0);
   void markLilyPadStemDepth(LGFX_Sprite &canvas, int offX, int offY);
   void drawLilyPads(LGFX_Sprite &canvas, float t, float dt);
   void drawLilyStems(LGFX_Sprite &canvas);
+  // --- Pellets ---
+  void dropPellets();
+  void drawPellets(LGFX_Sprite &canvas);
+  void updatePellets(float dt);
+  void markPelletDepth(LGFX_Sprite &canvas, int offX, int offY);
 
   // --- Surface ---
   void drawSurface(LGFX_Sprite &underwater, LGFX_Sprite &screen);
@@ -63,6 +69,7 @@ private:
 
   // --- Ripple helpers ---
   void slopeAt(int x, int y, int &slopeX, int &slopeY);
+  Vec2 waterPushAt(Vec2 pos, float dt, float maxPush, float gain);
 
   // --- Caustic helpers ---
   bool isLight(int row, int column);
@@ -84,4 +91,10 @@ private:
   LilyPad      lilypads[NUM_LILYPADS];
   SpriteLoader lilypadsTextures[NUM_LILYPADS];
   float phase;
+
+  // --- Pellets ---
+  static const int NUM_PELLETS = 6;
+  Pellet pellets[NUM_PELLETS];
+
+  
 };

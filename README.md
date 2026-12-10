@@ -2,4 +2,4 @@ a cute little koi pond simulation rendered in hand-drawn pixel art and artisanal
 no gpu, no engine, just pure lovingly crafted human slop
 
 
-<img width="240" height="320" alt="koi-2026-11-24T10-29-41-775Z" src="https://github.com/user-attachments/assets/17bba0d1-9ddb-411c-bbe6-554ee044829b" />
+<img width="360" height="480" alt="koi-2026-12-08T11-33-07-008Z" src="https://github.com/user-attachments/assets/2fc9099c-69a7-439c-a220-c0657287247a" />

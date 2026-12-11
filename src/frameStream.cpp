@@ -16,9 +16,15 @@ static bool readCommands() {
   bool requested = false;
   while (Serial.available()) {
     switch (Serial.read()) {
-      case 'F': requested = true;  break;
-      case 'R': recording = true;  break;
-      case 'N': recording = false; break;
+    case 'F':
+      requested = true;
+      break;
+    case 'R':
+      recording = true;
+      break;
+    case 'N':
+      recording = false;
+      break;
     }
   }
   return requested;
@@ -27,10 +33,10 @@ static bool readCommands() {
 static void sendFrame(LGFX_Sprite &canvas) {
   Serial.setTxTimeoutMs(250);
 
-  uint16_t width  = canvas.width();
+  uint16_t width = canvas.width();
   uint16_t height = canvas.height();
   Serial.write((const uint8_t *)"KOIF", 4);
-  Serial.write((const uint8_t *)&width, 2);    // little-endian, which is what the ESP32 uses
+  Serial.write((const uint8_t *)&width, 2); // little-endian, which is what the ESP32 uses
   Serial.write((const uint8_t *)&height, 2);
   Serial.write((const uint8_t *)canvas.getBuffer(), width * height * 2);
 
@@ -44,7 +50,7 @@ void streamFrameIfRequested(LGFX_Sprite &canvas) {
     uint32_t waitStart = millis();
     while (recording && !requested) {
       if (millis() - waitStart > RECORD_TIMEOUT_MS) {
-        recording = false;   // viewer gone
+        recording = false; // viewer gone
         break;
       }
       delay(1);

@@ -19,7 +19,7 @@
 // Each frame is:  "KOIF"  width (2 bytes)  height (2 bytes)  pixels (w * h * 2 bytes)
 // The pixels are the sprite's raw buffer: RGB565, two bytes each, high byte first.
 
-constexpr int RECORD_FPS = 25;   // GIF frame delays are in 1/100 s, so 25 fps = exactly 4
+constexpr int RECORD_FPS = 25; // GIF frame delays are in 1/100 s, so 25 fps = exactly 4
 
 // Call once per frame, after drawing.
 void streamFrameIfRequested(LGFX_Sprite &canvas);

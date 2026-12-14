@@ -27,9 +27,9 @@ public:
   static constexpr float SHEET_B_SPEED_X = -1.0f;
   static constexpr float SHEET_B_SPEED_Y =  2.0f;
 
-  // How far each caustic colour is from pond (0) to white (1).
-  static constexpr float SOFT_CAUSTIC_AMOUNT   = 0.2f;  // one sheet has a line here
-  static constexpr float BRIGHT_CAUSTIC_AMOUNT = 0.8f;  // both sheets have a line here
+  // How far each caustic colour is from pond (0) to lighter pond colour (1).
+  static constexpr float SOFT_CAUSTIC_AMOUNT   = 0.3f;  // one sheet has a line here
+  static constexpr float BRIGHT_CAUSTIC_AMOUNT = 0.7f;  // both sheets have a line here
 
   // --- Ripple grid ---
   static constexpr int WATER_W = CANVAS_W / 2;

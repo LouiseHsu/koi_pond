@@ -17,7 +17,7 @@ static const int NUM_MAIN_COLOURS = sizeof(mainColourChoices) / sizeof(mainColou
 
 void Koi::begin(SpriteLoader &texture, float pondWidth, float pondHeight) {
   this->texture = &texture;
-  depthf = random(2, MAX_POND_DEPTH);
+  depthf = random(5, MAX_POND_DEPTH);
   depth = lroundf(depthf);
   basePatternBodyColour = mainColourChoices[random(0, NUM_MAIN_COLOURS)];
 
@@ -301,7 +301,7 @@ void Koi::markDepth(LGFX_Sprite &sprite, int offX, int offY, float scale) {
 }
 
 void Koi::drawFish(LGFX_Sprite &sprite) {
-  uint8_t fogAlpha = (uint8_t)std::clamp((int)(depthf * 0.055f * 255.0f), 0, 255);
+  uint8_t fogAlpha = (uint8_t)std::clamp((int)(depthf * 0.035f * 255.0f), 0, 255);
   for (int row = 0; row < texture->height(); row++) {
     for (int column = 0; column < texture->width(); column++) {
       if (!texture->isOpaque(row, column)) continue; // see-through

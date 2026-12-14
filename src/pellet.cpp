@@ -10,7 +10,7 @@ void Pellet::draw(LGFX_Sprite &canvas) {
   };
   for (auto [dx, dy] : ring) {
     uint16_t under = canvas.readPixel(posX + dx, posY + dy);
-    canvas.drawPixel(posX + dx, posY + dy, lerp565(under, TFT_WHITE, 0.5f));
+    canvas.drawPixel(posX + dx, posY + dy, lerp565(under, LIGHT_POND_COLOUR, 0.5f));
   }
   canvas.fillRect(posX, posY, 2, 2, lgfx::color565(185, 130, 70));
 }

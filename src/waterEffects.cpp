@@ -6,8 +6,8 @@
 #include "koi.hpp"
 #include "shadow.hpp"
 
-static constexpr uint16_t SOFT_CAUSTIC_COLOUR = lerp565(POND_COLOUR, TFT_WHITE, WaterEffects::SOFT_CAUSTIC_AMOUNT);
-static constexpr uint16_t BRIGHT_CAUSTIC_COLOUR = lerp565(POND_COLOUR, TFT_WHITE, WaterEffects::BRIGHT_CAUSTIC_AMOUNT);
+static constexpr uint16_t SOFT_CAUSTIC_COLOUR = lerp565(POND_COLOUR, LIGHT_POND_COLOUR, WaterEffects::SOFT_CAUSTIC_AMOUNT);
+static constexpr uint16_t BRIGHT_CAUSTIC_COLOUR = lerp565(POND_COLOUR, LIGHT_POND_COLOUR, WaterEffects::BRIGHT_CAUSTIC_AMOUNT);
 
 bool isPointInCircle(Vec2 point, Vec2 center, float radius) {
   float dx = point.x - center.x;
@@ -151,12 +151,12 @@ void WaterEffects::updateCausticsBottom(LGFX_Sprite &canvas, float t) {
   int textureH = causticTexture.height();
 
   for (int y = 0; y < canvas.height(); y++) {
-    int rowA = wrapIndex(y + offsetAy, textureH);
-    int rowB = wrapIndex(y + offsetBy, textureH);
+    int rowA = wrapIndex((y + offsetAy), textureH);
+    int rowB = wrapIndex((y + offsetBy), textureH);
 
     for (int x = 0; x < canvas.width(); x++) {
-      bool a = isLight(rowA, wrapIndex(x + offsetAx, textureW));
-      bool b = isLight(rowB, wrapIndex(x + offsetBx, textureW));
+      bool a = isLight(rowA, wrapIndex((x + offsetAx), textureW));
+      bool b = isLight(rowB, wrapIndex((-x + offsetBx), textureW));
 
       if (a && b)
         canvas_buffer[y * CANVAS_W + x] = swappedBrightCaustic; // lines cross
@@ -181,14 +181,14 @@ void WaterEffects::updateCausticsTop(LGFX_Sprite &canvas, LGFX_Sprite &shadows, 
 
   for (int y = 0; y < canvas.height(); y++) {
     // Texture row for each sheet.
-    int rowA = wrapIndex(y + offsetAy, textureH);
-    int rowB = wrapIndex(y + offsetBy, textureH);
+    int rowA = wrapIndex((y + offsetAy), textureH);
+    int rowB = wrapIndex((y + offsetBy), textureH);
 
     for (int x = 0; x < canvas.width(); x++) {
       if (mask_buffer[y * canvas.width() + x].depth == MAX_POND_DEPTH || mask_buffer[y * canvas.width() + x].shadowed)
         continue;
-      bool a = isLight(rowA, wrapIndex(x + offsetAx, textureW));
-      bool b = isLight(rowB, wrapIndex(x + offsetBx, textureW));
+      bool a = isLight(rowA, wrapIndex((x + offsetAx), textureW));
+      bool b = isLight(rowB, wrapIndex((-x + offsetBx), textureW));
       if (!(a && b)) continue;
 
       uint16_t currPixel = __builtin_bswap16(canvas_buffer[y * canvas.width() + x]);
@@ -395,7 +395,7 @@ void WaterEffects::drawLilyPadTexture(const SpriteLoader &texture, LGFX_Sprite &
       if (!texture.isOpaque(row, column)) continue;
       if (texture.colourAt(row, column) == BLACKLIST_COLOUR) {
         uint16_t under = canvas.readPixel(column + offset_x - centre.x, row + offset_y - centre.y);
-        canvas.drawPixel(column + offset_x - centre.x, row + offset_y - centre.y, lerp565(under, TFT_WHITE, 0.5f));
+        canvas.drawPixel(column + offset_x - centre.x, row + offset_y - centre.y, lerp565(under, LIGHT_POND_COLOUR, 0.5f));
         continue;
       } else {
         canvas.drawPixel(column + offset_x - centre.x, row + offset_y - centre.y, texture.colourAt(row, column));

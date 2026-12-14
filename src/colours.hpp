@@ -21,8 +21,10 @@ constexpr uint16_t lerp565fast(uint16_t a, uint16_t b, uint8_t alpha) {
 
 // constexpr uint16_t POND_COLOUR   = lgfx::color565(140, 210, 255);
 // constexpr uint16_t POND_COLOUR = lgfx::color565(48, 225, 185);
-constexpr uint16_t POND_COLOUR = lgfx::color565(77, 155, 230);
-// constexpr uint16_t POND_COLOUR = lgfx::color565(14, 175, 155);
+// constexpr uint16_t POND_COLOUR = lgfx::color565(77, 155, 230);
+// constexpr uint16_t LIGHT_POND_COLOUR = lgfx::color565(143, 211, 255);
+constexpr uint16_t POND_COLOUR = lgfx::color565(14, 175, 155);
+constexpr uint16_t LIGHT_POND_COLOUR = lgfx::color565(143, 248, 226);
 
 constexpr uint16_t SHADOW_COLOUR = lgfx::color565(84, 126, 153);
 

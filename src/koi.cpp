@@ -20,7 +20,6 @@ void Koi::begin(SpriteLoader &texture, float pondWidth, float pondHeight) {
   depthf = random(2, MAX_POND_DEPTH);
   depth = lroundf(depthf);
   basePatternBodyColour = mainColourChoices[random(0, NUM_MAIN_COLOURS)];
-  baseBackgroundBodyColour = TFT_WHITE;
 
   W = pondWidth;
   H = pondHeight;
@@ -31,22 +30,87 @@ void Koi::begin(SpriteLoader &texture, float pondWidth, float pondHeight) {
   texelLength = baseTexelLength;
   texelWidth = baseTexelWidth;
 
-  target = Vec2{(float)random(0, W), (float)random(0, H)};
+  wanderPos = Vec2{(float)random(0, W), (float)random(0, H)};
+  wanderDepth = depth;
+
+  targetPos = wanderPos;
   initSpine();
 }
 
+void Koi::think(PondContext context) {
+  float scores[INTENT_COUNT] = {};
+  Vec2 &head = joints[0];
+
+  if (length(wanderPos - head) < 20.0f) {
+    wanderPos = Vec2{(float)random(0, W), (float)random(0, H)};
+  }
+
+  std::span<Pellet> pellets = context.pellets;
+  Pellet* closestPellet = nullptr;
+  float closestDist = __FLT_MAX__;
+  for (Pellet &pellet : pellets) {
+    if (pellet.active) {
+      if (length(pellet.position - head) < closestDist) {
+        closestPellet = &pellet;
+        closestDist = length(pellet.position - head);
+      }
+    }
+  }
+
+  // if close to a pellet, eat it.
+
+  // maybe just make this an intent
+  float edibleDist = 5.0f;
+  if (closestPellet != nullptr && closestDist < edibleDist && depth == 2) {
+    closestPellet->active = false;
+    context.water.startRippleAt(closestPellet->position.x, closestPellet->position.y, 100);
+    closestPellet = nullptr;
+    scores[EAT_PELLET] = 1.0f;
+  } 
+
+  scores[WANDER]     = 0.2f;
+  scores[CHASE_PELLET] = (closestPellet != nullptr) ? 0.8f : 0.0f;
+
+  int best = 0;
+  for (int i = 1; i < INTENT_COUNT; i++) {
+    if (scores[i] > scores[best]) best = i;
+  }
+  intent = (Intent)best;
+
+  switch (intent) {
+    case CHASE_PELLET:
+      targetPos = closestPellet->position;
+      urgency = 0.6f;
+      targetDepth = 2;
+      break;
+    case EAT_PELLET:
+    case WANDER:
+    default:
+      targetPos = wanderPos;
+      urgency = 0.2f;
+      targetDepth = wanderDepth;
+      break;
+  }
+}
+
 void Koi::update(float dt, float t, PondContext context) {
+  think(context);
   updatePhase(dt);
   moveHead(dt, t);
   moveBody();
 
+
+  if (depth != targetDepth) {
+    if (depth < targetDepth) depthf += 4.0f * dt; 
+    if (depth > targetDepth) depthf -= 4.0f * dt; 
+    depthf = std::clamp(depthf, 2.0f, (float)MAX_POND_DEPTH - 1);
+  }
+
+  
   depth = lroundf(depthf);
 
-  texelLength = baseTexelLength * (1 - (0.02f * depthf));
-  texelWidth = baseTexelWidth * (1 - (0.02f * depthf)) * CHUB_FACTOR;
-
-  patternBodyColour = lerp565(basePatternBodyColour, POND_COLOUR, depthf * .04f);
-  backgroundBodyColour = lerp565(baseBackgroundBodyColour, POND_COLOUR, depthf * .04f);
+  texelLength = baseTexelLength * (1 - (depthScale * depthf));
+  texelWidth = baseTexelWidth * (1 - (depthScale * depthf)) * CHUB_FACTOR;
 
   box.minX = INT16_MAX;
   box.minY = INT16_MAX;
@@ -101,26 +165,24 @@ void Koi::updateSpineAngles() {
 void Koi::moveHead(float dt, float t) {
   Vec2 &head = joints[0];
 
-  if (length(target - head) < 20.0f) {
-    target = Vec2{(float)random(0, W), (float)random(0, H)};
-  }
 
-  Vec2 headToTarget = target - head;
+  Vec2 headToTarget = targetPos - head;
 
-  // --- Pick where we want to go ---
-  float wanderOffset = 0.5f * sinf(t * 0.55f)           // slower, bigger curves
-                       + 0.3f * sinf(t * 1.37f + 1.0f); // faster, smaller wiggle
+  // pick where we wanna go along a sine wave for a wiggle
+  float wanderOffset = 0.5f * sinf(t * 0.55f)           
+                       + 0.3f * sinf(t * 1.37f + 1.0f); 
+  wanderOffset *= (1 - urgency); // the more urgent, the less side by side wiggle
   float desiredHeading = atan2f(headToTarget.y, headToTarget.x) + wanderOffset;
 
-  // --- Turn toward it. turn speed is constrained. ---
+  // turn within a certain angle
   float turnNeeded = wrapAngle(desiredHeading - headingAngle);
   float maxTurnThisFrame = MAX_TURN_SPEED * dt;
   turnNeeded = constrain(turnNeeded, -maxTurnThisFrame, maxTurnThisFrame);
   headingAngle = wrapAngle(headingAngle + turnNeeded);
 
-  // --- Move the head forward, swinging side to side like it's swimming ---
+  // move towards it while wiggling the head
   headingAngleWithWiggle = headingAngle + HEAD_WIGGLE_AMPLITUDE * sinf(t * HEAD_WIGGLE_FREQUENCY);
-  head = head + directionFromAngle(headingAngleWithWiggle) * (SWIM_SPEED * dt);
+  head = head + directionFromAngle(headingAngleWithWiggle) * (SWIM_SPEED * (0.5f + (0.5f * urgency)) * dt);
 }
 
 void Koi::moveBody() {
@@ -204,11 +266,19 @@ Vec2 Koi::spriteToFishCol(float x, RowValues val) {
   return worldPoint;
 }
 
-void Koi::markDepth(LGFX_Sprite &sprite, int offX, int offY) {
+void Koi::markDepth(LGFX_Sprite &sprite, int offX, int offY, float scale) {
   PondPixel currPixel{};
   currPixel.depth = depth;
   currPixel.shadowed = 0;
   uint8_t pixelByte = currPixel.toByte();
+
+  float centreX = joints[NUM_SEG / 2].x;
+  float centreY = joints[NUM_SEG / 2].y;
+  float baseX = centreX * (1.0f - scale) + offX;
+  float baseY = centreY * (1.0f - scale) + offY;
+
+  auto scaleX = [&](int16_t x) -> int16_t { return (int16_t)lroundf(x * scale + baseX); };
+  auto scaleY = [&](int16_t y) -> int16_t { return (int16_t)lroundf(y * scale + baseY); };
 
   for (int row = 0; row < texture->height(); row++) {
     int startRun = 0;
@@ -217,12 +287,10 @@ void Koi::markDepth(LGFX_Sprite &sprite, int offX, int offY) {
 
       int endRun = column;
       if (endRun > startRun) {
-        int16_t topLeftX = cornerScreenX[row][startRun] + offX, topLeftY = cornerScreenY[row][startRun] + offY;
-        int16_t topRightX = cornerScreenX[row][endRun] + offX, topRightY = cornerScreenY[row][endRun] + offY;
-        int16_t bottomLeftX = cornerScreenX[row + 1][startRun] + offX,
-                bottomLeftY = cornerScreenY[row + 1][startRun] + offY;
-        int16_t bottomRightX = cornerScreenX[row + 1][endRun] + offX,
-                bottomRightY = cornerScreenY[row + 1][endRun] + offY;
+        int16_t topLeftX     = scaleX(cornerScreenX[row][startRun]),     topLeftY     = scaleY(cornerScreenY[row][startRun]);
+        int16_t topRightX    = scaleX(cornerScreenX[row][endRun]),       topRightY    = scaleY(cornerScreenY[row][endRun]);
+        int16_t bottomLeftX  = scaleX(cornerScreenX[row + 1][startRun]), bottomLeftY  = scaleY(cornerScreenY[row + 1][startRun]);
+        int16_t bottomRightX = scaleX(cornerScreenX[row + 1][endRun]),   bottomRightY = scaleY(cornerScreenY[row + 1][endRun]);
 
         sprite.fillTriangle(topLeftX, topLeftY, topRightX, topRightY, bottomRightX, bottomRightY, pixelByte);
         sprite.fillTriangle(topLeftX, topLeftY, bottomRightX, bottomRightY, bottomLeftX, bottomLeftY, pixelByte);
@@ -233,12 +301,13 @@ void Koi::markDepth(LGFX_Sprite &sprite, int offX, int offY) {
 }
 
 void Koi::drawFish(LGFX_Sprite &sprite) {
+  uint8_t fogAlpha = (uint8_t)std::clamp((int)(depthf * 0.055f * 255.0f), 0, 255);
   for (int row = 0; row < texture->height(); row++) {
     for (int column = 0; column < texture->width(); column++) {
       if (!texture->isOpaque(row, column)) continue; // see-through
       uint16_t colour = texture->colourAt(row, column);
-      if (colour == PLACEHOLDER_ORANGE) colour = patternBodyColour; // this fish's own orange
-      if (colour == TFT_WHITE) colour = backgroundBodyColour;
+      if (colour == PLACEHOLDER_ORANGE) colour = basePatternBodyColour; // this fish's own orange
+      colour = lerp565fast(colour, POND_COLOUR, fogAlpha);
 
       int16_t topLeftX = cornerScreenX[row][column], topLeftY = cornerScreenY[row][column];
       int16_t topRightX = cornerScreenX[row][column + 1], topRightY = cornerScreenY[row][column + 1];

@@ -18,6 +18,7 @@ public:
   // --- Fish Spawn ---
   int depth = 0;
   float depthf = 0.0f;
+  static constexpr float depthScale = 0.027f;
 
   // --- Fish body ---
   static constexpr int NUM_SEG = 8;
@@ -44,7 +45,8 @@ public:
 
   void update(float dt, float t, PondContext context);
   void drawFish(LGFX_Sprite &canvas);
-  void markDepth(LGFX_Sprite &canvas, int offX = 0, int offY = 0);
+  void markDepth(LGFX_Sprite &canvas, int offX = 0, int offY = 0, float scale = 1.0f);
+  void think(PondContext context);
 
   // Helpers
   Vec2 headingDir() const { return jointAngles[0]; }
@@ -56,6 +58,10 @@ private:
     Vec2 perpendicularVector; // which way is "sideways" here
     float offset;             // body-wave swing for this row
   };
+
+ 
+
+
 
   // Screen position of every texel corner. One more than the texture size in
   // each direction, because 16 texels across have 17 edges between them.
@@ -86,17 +92,33 @@ private:
   float texelLength = 0.0f;
   float texelWidth = 0.0f;
   uint16_t basePatternBodyColour = 0;
-  uint16_t baseBackgroundBodyColour = 0;
-  uint16_t patternBodyColour = 0;
-  uint16_t backgroundBodyColour = 0;
 
   // --- Spine ---
   Vec2 joints[NUM_JOINT];
   Vec2 jointAngles[NUM_JOINT]; // direction of each joint from head to tail
 
   // --- Movement ---
-  Vec2 target = {0, 0};
+  Vec2 targetPos = {0, 0};
+  int targetDepth = 0;
+
+  Vec2 wanderPos = targetPos;
+  int wanderDepth = 0;
+  
   float headingAngle = 0.0f;
   float headingAngleWithWiggle = 0.0f;
   float phase = 0.0f;
+
+
+    enum Intent {
+        WANDER,
+        CHASE_PELLET,
+        EAT_PELLET,
+        INTENT_COUNT
+    };
+
+
+
+   float urgency = 0.2f;
+
+  Intent intent = WANDER;
 };

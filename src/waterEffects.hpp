@@ -5,7 +5,6 @@
 #include "vec2.hpp"
 #include "lilypads.h"
 #include "pellet.hpp"
-#include "shadow.hpp"
 #include <ranges>
 
 class Koi;
@@ -23,14 +22,14 @@ struct LilyPad {
 class WaterEffects {
 public:
   // --- Caustic drift (pixels per second) ---
-  static constexpr float SHEET_A_SPEED_X = 3.0f;
-  static constexpr float SHEET_A_SPEED_Y = 1.0f;
+  static constexpr float SHEET_A_SPEED_X =  3.0f;
+  static constexpr float SHEET_A_SPEED_Y =  1.0f;
   static constexpr float SHEET_B_SPEED_X = -1.0f;
-  static constexpr float SHEET_B_SPEED_Y = 2.0f;
+  static constexpr float SHEET_B_SPEED_Y =  2.0f;
 
   // How far each caustic colour is from pond (0) to white (1).
-  static constexpr float SOFT_CAUSTIC_AMOUNT = 0.2f;   // one sheet has a line here
-  static constexpr float BRIGHT_CAUSTIC_AMOUNT = 0.8f; // both sheets have a line here
+  static constexpr float SOFT_CAUSTIC_AMOUNT   = 0.2f;  // one sheet has a line here
+  static constexpr float BRIGHT_CAUSTIC_AMOUNT = 0.8f;  // both sheets have a line here
 
   // --- Ripple grid ---
   static constexpr int WATER_W = CANVAS_W / 2;
@@ -50,7 +49,7 @@ public:
 
   // --- Lily pads ---
   void updateLilyPads(float dt, std::span<Koi> kois);
-  void markLilyPadAndPelletDepth(LGFX_Sprite &canvas, int offX = 0, int offY = 0);
+  void markLilyPadAndPelletDepth(LGFX_Sprite &canvas, int offX = 0, int offY = 0, float scale = 1.0f);
   void markLilyPadStemDepth(LGFX_Sprite &canvas, int offX, int offY);
   void drawLilyPads(LGFX_Sprite &canvas, float t, float dt);
   void drawLilyStems(LGFX_Sprite &canvas);
@@ -79,7 +78,7 @@ private:
   // --- Lily pad helpers ---
   void updatePhase(float dt);
   void drawLilyPadTexture(const SpriteLoader &texture, LGFX_Sprite &canvas, int16_t offset_x, int16_t offset_y);
-  void markDepth(const SpriteLoader &texture, LGFX_Sprite &canvas, int16_t offset_x, int16_t offset_y);
+  void markDepth(const SpriteLoader &texture, LGFX_Sprite &canvas, int16_t offset_x, int16_t offset_y, float scale = 1.0f);
 
   // --- Ripples ---
   int16_t water[2][WATER_W][WATER_H];
@@ -87,14 +86,16 @@ private:
 
   // --- Caustics ---
   SpriteLoader causticTexture;
-  LGFX_Sprite tile;
+  LGFX_Sprite  tile;
 
   // --- Lily pads ---
-  LilyPad lilypads[NUM_LILYPADS];
+  LilyPad      lilypads[NUM_LILYPADS];
   SpriteLoader lilypadsTextures[NUM_LILYPADS];
   float phase;
 
   // --- Pellets ---
   static const int NUM_PELLETS = 6;
   Pellet pellets[NUM_PELLETS];
+
+  
 };

@@ -357,11 +357,11 @@ void WaterEffects::drawPellets(LGFX_Sprite &canvas) {
   }
 }
 
-void WaterEffects::markLilyPadAndPelletDepth(LGFX_Sprite &canvas, int offX, int offY) {
+void WaterEffects::markLilyPadAndPelletDepth(LGFX_Sprite &canvas, int offX, int offY, float scale) {
   for (int i = 0; i < NUM_LILYPADS; i++) {
     int pad_x = lilypads[i].position.x + offX;
     int pad_y = lilypads[i].position.y + offY;
-    markDepth(*lilypads[i].texture, canvas, pad_x, pad_y);
+    markDepth(*lilypads[i].texture, canvas, pad_x, pad_y, scale);
   }
 
   for (const Pellet &pellet : pellets) {
@@ -374,8 +374,8 @@ void WaterEffects::markLilyPadStemDepth(LGFX_Sprite &canvas, int offX, int offY)
     int pad_x = lilypads[i].position.x + offX;
     int pad_y = lilypads[i].position.y + offY;
     canvas.drawLine(lilypads[i].homePosition.x, lilypads[i].homePosition.y, pad_x, pad_y, 0);
-    canvas.drawLine(lilypads[i].homePosition.x + 1, lilypads[i].homePosition.y, pad_x + 1, pad_y, 0);
-    canvas.drawLine(lilypads[i].homePosition.x, lilypads[i].homePosition.y + 1, pad_x, pad_y + 1, 0);
+    // canvas.drawLine(lilypads[i].homePosition.x + 1, lilypads[i].homePosition.y, pad_x + 1, pad_y, 0);
+    // canvas.drawLine(lilypads[i].homePosition.x, lilypads[i].homePosition.y + 1, pad_x, pad_y + 1, 0);
   }
 }
 
@@ -404,19 +404,21 @@ void WaterEffects::drawLilyPadTexture(const SpriteLoader &texture, LGFX_Sprite &
   }
 }
 
-void WaterEffects::markDepth(const SpriteLoader &texture, LGFX_Sprite &canvas, int16_t offset_x, int16_t offset_y) {
-  Vec2 centre = {texture.width() / 2, texture.height() / 2};
-  int16_t offset_total_x = offset_x - centre.x;
-  int16_t offset_total_y = offset_y - centre.y;
-  for (int row = offset_total_y; row < offset_total_y + texture.height(); row++) {
-    for (int column = offset_total_x; column < offset_total_x + texture.width(); column++) {
-      if (!texture.isOpaque(row - offset_total_y, column - offset_total_x)) continue;
+void WaterEffects::markDepth(const SpriteLoader &texture, LGFX_Sprite &canvas, int16_t offset_x, int16_t offset_y, float scale) {
+  float centreX = texture.width() * 0.5f;
+  float centreY = texture.height() * 0.5f;
 
-      PondPixel currPixel{};
-      currPixel.depth = 0;
-      currPixel.shadowed = 0;
+  PondPixel currPixel{};
+  currPixel.depth = 0;
+  currPixel.shadowed = 0;
+  uint8_t pixelByte = currPixel.toByte();
 
-      canvas.drawPixel(column, row, currPixel.toByte());
+  for (int row = 0; row < texture.height(); row++) {
+    int16_t dstY = offset_y + (int16_t)lroundf((row - centreY) * scale);
+    for (int column = 0; column < texture.width(); column++) {
+      if (!texture.isOpaque(row, column)) continue;
+      int16_t dstX = offset_x + (int16_t)lroundf((column - centreX) * scale);
+      canvas.drawPixel(dstX, dstY, pixelByte);
     }
   }
 }

@@ -49,10 +49,12 @@ public:
 
   // --- Lily pads ---
   void updateLilyPads(float dt, std::span<Koi> kois);
-  void markLilyPadAndPelletDepth(LGFX_Sprite &canvas, int offX = 0, int offY = 0, float scale = 1.0f);
-  void markLilyPadStemDepth(LGFX_Sprite &canvas, int offX, int offY);
+  void markLilyPadAndPelletOn(LGFX_Sprite &canvas, int offX = 0, int offY = 0, float scale = 1.0f);
+  void markLilyPadStemShadows(LGFX_Sprite &canvas, int offX, int offY);
+  void markLilyPadStemOn(LGFX_Sprite &canvas, int offX, int offY);
   void drawLilyPads(LGFX_Sprite &canvas, float t, float dt);
   void drawLilyStems(LGFX_Sprite &canvas);
+  float stemLength = 7.0f;
   // --- Pellets ---
   void dropPellets();
   void drawPellets(LGFX_Sprite &canvas);

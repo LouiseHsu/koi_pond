@@ -206,7 +206,8 @@ void loop() {
   for (Koi *koi : drawOrder) {
     koi->markDepth(shadow.scene_depth);
   }
-  water.markLilyPadAndPelletDepth(shadow.scene_depth);
+  water.markLilyPadStemOn(shadow.scene_depth, 0, 0);
+  water.markLilyPadAndPelletOn(shadow.scene_depth);
   uint32_t afterMark = micros();
 
   // --- 3. Render ---
@@ -223,8 +224,9 @@ void loop() {
 
   // do the lily pads first, since they never get shadows
   auto [padOffX, padOffY] = shadow.shiftFromSun[0];
-  water.markLilyPadAndPelletDepth(shadow.shadow_map, padOffX, padOffY, 1.0f - Koi::depthScale * MAX_POND_DEPTH);
-  water.markLilyPadStemDepth(shadow.shadow_map, padOffX, padOffY);
+  water.markLilyPadStemOn(shadow.shadow_map, padOffX, padOffY);
+  water.markLilyPadAndPelletOn(shadow.shadow_map, padOffX, padOffY, 1.0f - Koi::depthScale * MAX_POND_DEPTH);
+
 
   int koi_index = NUM_KOI - 1;
   while (koi_index >= 0) {

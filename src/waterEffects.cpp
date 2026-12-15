@@ -255,7 +255,6 @@ void WaterEffects::updateLilyPads(float dt, std::span<Koi> kois) {
     pad.position = pad.position + pad.velocity * dt;
 
     // spring back to home
-    float stemLength = 7.0f;
     Vec2 centreOffset = pad.position - pad.homePosition;
     if ((centreOffset.x * centreOffset.x) + (centreOffset.y * centreOffset.y) > stemLength * stemLength) {
       centreOffset = normalize(centreOffset) * stemLength;
@@ -285,11 +284,11 @@ void WaterEffects::updatePellets(float dt) {
     pellet.position = pellet.position + pellet.velocity * dt;
 
     if (pellet.position.x < 1.0f || pellet.position.x > CANVAS_W) {
-      pellet.position.x = std::clamp(pellet.position.x, 1.0f, (float)(CANVAS_W));
+      pellet.position.x = std::clamp(pellet.position.x, 1.0f, (float)(CANVAS_W - 1));
       pellet.velocity.x *= -1.0f;
     }
     if (pellet.position.y < 1.0f || pellet.position.y > CANVAS_H) {
-      pellet.position.y = std::clamp(pellet.position.y, 1.0f, (float)(CANVAS_H));
+      pellet.position.y = std::clamp(pellet.position.y, 1.0f, (float)(CANVAS_H - 1));
       pellet.velocity.y *= -1.0f;
     }
 
@@ -346,6 +345,7 @@ void WaterEffects::dropPellets() {
       for (LilyPad pad : lilypads) {
         if (!isPointInCircle(pellet.position, pad.position, pad.texture->width() / 2)) continue;
         pellet.active = false;
+        pellet.velocity = Vec2{0, 0};
       }
     }
     startRippleAt(pellet.position.x, pellet.position.y, 120);
@@ -359,7 +359,7 @@ void WaterEffects::drawPellets(LGFX_Sprite &canvas) {
   }
 }
 
-void WaterEffects::markLilyPadAndPelletDepth(LGFX_Sprite &canvas, int offX, int offY, float scale) {
+void WaterEffects::markLilyPadAndPelletOn(LGFX_Sprite &canvas, int offX, int offY, float scale) {
   for (int i = 0; i < NUM_LILYPADS; i++) {
     int pad_x = lilypads[i].position.x + offX;
     int pad_y = lilypads[i].position.y + offY;
@@ -371,13 +371,26 @@ void WaterEffects::markLilyPadAndPelletDepth(LGFX_Sprite &canvas, int offX, int 
   }
 }
 
-void WaterEffects::markLilyPadStemDepth(LGFX_Sprite &canvas, int offX, int offY) {
+void WaterEffects::markLilyPadStemOn(LGFX_Sprite &canvas, int offX, int offY) {
   for (int i = 0; i < NUM_LILYPADS; i++) {
-    int pad_x = lilypads[i].position.x + offX;
-    int pad_y = lilypads[i].position.y + offY;
-    canvas.drawLine(lilypads[i].homePosition.x, lilypads[i].homePosition.y, pad_x, pad_y, 0);
-    // canvas.drawLine(lilypads[i].homePosition.x + 1, lilypads[i].homePosition.y, pad_x + 1, pad_y, 0);
-    // canvas.drawLine(lilypads[i].homePosition.x, lilypads[i].homePosition.y + 1, pad_x, pad_y + 1, 0);
+    float x0 = lilypads[i].homePosition.x;
+    float y0 = lilypads[i].homePosition.y;
+    float x1 = lilypads[i].position.x + offX;
+    float y1 = lilypads[i].position.y + offY;
+
+    float dx = x1 - x0;
+    float dy = y1 - y0;
+    int steps = std::max(1, (int)ceilf(std::max(fabsf(dx), fabsf(dy))));
+
+    for (int step = 0; step <= steps; step++) {
+      float s = (float)step / steps;
+      int x = lroundf(x0 + dx * s);
+      int y = lroundf(y0 + dy * s);
+      uint8_t depth = (uint8_t)lroundf((1.0f - s) * MAX_POND_DEPTH);
+      canvas.drawPixel(x, y, depth);
+      canvas.drawPixel(x + 1, y, depth);
+      canvas.drawPixel(x, y + 1, depth);
+    }
   }
 }
 

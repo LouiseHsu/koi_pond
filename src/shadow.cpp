@@ -42,7 +42,7 @@ void Shadow::shadeFish(LGFX_Sprite &canvas, BoundingBox box, uint8_t depth) {
       if (shadow_pixel.shadowed == 1) continue;  // we already processed this pixel for another same-depth fish
 
       auto casterDepth = sun_mask_buffer[(y + offY) * shadow_map.width() + x + offX];
-      if (casterDepth != 255) {
+      if (casterDepth < depth) {
         blendPixel565(canvas_buffer, y * scene_depth.width() + x, CASTER_SHADOW_COLOUR,
                       shadowAlpha[depth - casterDepth]);
         shadow_pixel.shadowed = 1;

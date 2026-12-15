@@ -34,6 +34,7 @@ void Koi::begin(SpriteLoader &texture, float pondWidth, float pondHeight) {
   wanderDepth = depth;
 
   targetPos = wanderPos;
+  coastTimer = random(0, 300) * 0.01f; // set the initial timer so the fish dont all beat at the same time
   initSpine();
 }
 
@@ -95,7 +96,6 @@ void Koi::think(PondContext context) {
 
 void Koi::update(float dt, float t, PondContext context) {
   think(context);
-  updatePhase(dt);
   moveHead(dt, t);
   moveBody();
 
@@ -132,11 +132,6 @@ void Koi::update(float dt, float t, PondContext context) {
   }
 }
 
-void Koi::updatePhase(float dt) {
-  phase += BODY_WAVE_SPEED * dt;
-  if (phase > TWO_PI) phase -= TWO_PI;
-}
-
 // =============================================================================
 // Spine
 // =============================================================================
@@ -165,24 +160,50 @@ void Koi::updateSpineAngles() {
 void Koi::moveHead(float dt, float t) {
   Vec2 &head = joints[0];
 
+  // 1. For pellets, steady consistent swimming. For wandering, the fish will beat, and then coast.
+  if (intent == CHASE_PELLET) {
+    float desiredEffort = 0.65f + 0.35f * urgency;
+    effort += (desiredEffort - effort) * std::min(1.0f, 8.0f * dt);
+    burstTimer = 0.0f;
+    coastTimer = 0.3f;
+  } else {
+    if (burstTimer > 0.0f) {
+      effort += (1.0f - effort) * std::min(1.0f, 14.0f * dt);
+      burstTimer -= dt;
+    } else {
+      effort = EFFORT_MIN + (effort - EFFORT_MIN) * expf(-EFFORT_DECAY * dt);
+    }
 
+    coastTimer -= dt;
+    if (coastTimer <= 0.0f && speed < GLIDE_THRESHOLD) {
+      speed += 16.0f;
+      burstTimer = 0.70f;
+      coastTimer = 2.2f + random(0, 200) * 0.01f;
+    }
+  }
+
+  // 2. Now add the phase so the wave moves through the body
+  float omega = BASE_OMEGA + (BURST_OMEGA - BASE_OMEGA) * effort;
+  phase += omega * dt;
+  if (phase > TWO_PI) phase -= TWO_PI;
+
+  // 3. Add thrust and water drag.
+  float strokePower = effort * (omega / BURST_OMEGA);
+  float thrust = THRUST_GAIN * (strokePower * strokePower);
+  speed = std::max(0.0f, speed + (thrust - WATER_DRAG * speed * speed) * dt);
+
+  // 4. Add cute wiggle
   Vec2 headToTarget = targetPos - head;
-
-  // pick where we wanna go along a sine wave for a wiggle
-  float wanderOffset = 0.5f * sinf(t * 0.55f)           
-                       + 0.3f * sinf(t * 1.37f + 1.0f); 
-  wanderOffset *= (1 - urgency); // the more urgent, the less side by side wiggle
+  float wanderOffset = (0.5f * sinf(t * 0.55f) + 0.3f * sinf(t * 1.37f + 1.0f)) * (1.0f - urgency);
   float desiredHeading = atan2f(headToTarget.y, headToTarget.x) + wanderOffset;
 
-  // turn within a certain angle
   float turnNeeded = wrapAngle(desiredHeading - headingAngle);
-  float maxTurnThisFrame = MAX_TURN_SPEED * dt;
+  float maxTurnThisFrame = MAX_TURN_SPEED * (0.35f + 0.85f * effort) * dt;
   turnNeeded = constrain(turnNeeded, -maxTurnThisFrame, maxTurnThisFrame);
   headingAngle = wrapAngle(headingAngle + turnNeeded);
 
-  // move towards it while wiggling the head
-  headingAngleWithWiggle = headingAngle + HEAD_WIGGLE_AMPLITUDE * sinf(t * HEAD_WIGGLE_FREQUENCY);
-  head = head + directionFromAngle(headingAngleWithWiggle) * (SWIM_SPEED * (0.5f + (0.5f * urgency)) * dt);
+  headingAngleWithWiggle = headingAngle + HEAD_WIGGLE_AMPLITUDE * effort * sinf(phase);
+  head = head + directionFromAngle(headingAngleWithWiggle) * (speed * dt);
 }
 
 void Koi::moveBody() {
@@ -216,16 +237,15 @@ Koi::RowValues Koi::spriteToFishRow(float y) {
   Vec2 segmentEnd = joints[segmentIndex + 1];
   Vec2 spinePoint = segmentStart + (segmentEnd - segmentStart) * segmentFraction;
 
-  // --- Find which way the spine points there ---
   Vec2 startDirection = jointAngles[segmentIndex];
   Vec2 endDirection = jointAngles[segmentIndex + 1];
   Vec2 spineDirection = normalize(startDirection + (endDirection - startDirection) * segmentFraction);
 
   Vec2 perpendicularVector = Vec2{spineDirection.y, -spineDirection.x};
 
-  // --- fish body wave + bigger toward the tail ---
+  // Now, body wave
   float A_i = 0.03f + (spinePosition / 8.0f) * 0.27f;
-  float offset = A_i * 10.0f * sinf(phase - spinePosition * BODY_WAVE_LAG);
+  float offset = A_i * 10.0f * effort * sinf(phase - spinePosition * BODY_WAVE_LAG);
 
   return RowValues(spinePoint, perpendicularVector, offset);
 }

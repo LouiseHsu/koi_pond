@@ -27,17 +27,20 @@ public:
   static constexpr float CHUB_FACTOR = 1.0f;
 
   // --- Fish movement ---
-  static constexpr float SWIM_SPEED = 25.0f; // world units per second
-  static constexpr float MAX_TURN_SPEED = 1.2f;
-  static constexpr float TURN_MULTI = 1.0f;
-  static constexpr float EDGE_TURN_MULTI = 2.5f;
+  static constexpr float MAX_TURN_SPEED = 1.3f;
   static constexpr float MAX_BEND_ANGLE = 0.3f;
-  static constexpr float HEAD_WIGGLE_AMPLITUDE = 0.7f; // how far the head swings side to side (radians)
-  static constexpr float HEAD_WIGGLE_FREQUENCY = 4.0f; // how fast the head swings (radians per second)
+  static constexpr float HEAD_WIGGLE_AMPLITUDE = 0.7f; // v1 value (gives real unwarped spine curve)
 
-  // --- Body wave (for drawing only) ---
-  static constexpr float BODY_WAVE_SPEED = 5.0f; // how fast the wave travels down the body (radians per second)
-  static constexpr float BODY_WAVE_LAG = 0.7f;   // how far each segment trails the one in front (radians per segment)
+  static constexpr float THRUST_GAIN = 60.0f;
+  static constexpr float WATER_DRAG = 0.08f;      // quadratic drag: gentle, long lazy glides
+  static constexpr float EFFORT_MIN = 0.10f;      // straight-bodied glide floor
+  static constexpr float EFFORT_DECAY = 1.2f;     // exponential decay rate after a burst
+  static constexpr float GLIDE_THRESHOLD = 10.0f; // speed floor to allow next wander burst
+
+  // --- Body wave (v1 spatial wave, <= 3 px max so it never warps) ---
+  static constexpr float BASE_OMEGA = 2.5f;    // rad/s while gliding
+  static constexpr float BURST_OMEGA = 6.0f;   // rad/s during a burst (close to v1's 5.0)
+  static constexpr float BODY_WAVE_LAG = 0.7f; // exact v1 spatial wave lag per segment
 
   BoundingBox box;
 
@@ -70,7 +73,6 @@ private:
   void updateSpineAngles();
 
   // --- Movement ---
-  void updatePhase(float dt);
   void moveHead(float dt, float t);
   void moveBody();
 
@@ -99,7 +101,12 @@ private:
 
   Vec2 wanderPos = targetPos;
   int wanderDepth = 0;
-  
+
+  float speed = 10.0f;
+  float effort = EFFORT_MIN; // [EFFORT_MIN .. 1.0] unified effort envelope E(t)
+  float burstTimer = 0.0f;   // > 0 during smooth ~0.16s burst ramp-in (prevents 1-frame snap)
+  float coastTimer = 0.0f;   // countdown between wander bursts
+
   float headingAngle = 0.0f;
   float headingAngleWithWiggle = 0.0f;
   float phase = 0.0f;

@@ -28,19 +28,34 @@ public:
 
   // --- Fish movement ---
   static constexpr float MAX_TURN_SPEED = 1.3f;
+  static constexpr float GLIDE_TURN_FLOOR = 0.35f; // min turn-rate multiplier while gliding
+  static constexpr float BURST_TURN_BOOST = 0.85f; // extra turn-rate multiplier at full effort
   static constexpr float MAX_BEND_ANGLE = 0.3f;
-  static constexpr float HEAD_WIGGLE_AMPLITUDE = 0.7f; // v1 value (gives real unwarped spine curve)
+  static constexpr float HEAD_WIGGLE_AMPLITUDE = 1.0f;
 
-  static constexpr float THRUST_GAIN = 60.0f;
-  static constexpr float WATER_DRAG = 0.08f;      // quadratic drag: gentle, long lazy glides
-  static constexpr float EFFORT_MIN = 0.10f;      // straight-bodied glide floor
-  static constexpr float EFFORT_DECAY = 1.2f;     // exponential decay rate after a burst
-  static constexpr float GLIDE_THRESHOLD = 10.0f; // speed floor to allow next wander burst
+  // --- Consistent swimming (pellets) ---
+  static constexpr float CHASE_SPEED = 28.0f;
+  static constexpr float CHASE_EFFORT_BASE = 0.65f; // min effort while chasing
+  static constexpr float CHASE_EFFORT_RAMP = 8.0f; // how fast effort eases into chase mode
+  static constexpr float CHASE_SPEED_RAMP = 6.0f; // how fast speed eases toward CHASE_SPEED
+  static constexpr float POST_CHASE_COAST = 0.3f; // how long to coast after finishing a chase (aka ate the pellet)
+  // --- Burst n coast (wandering) ---
+  static constexpr float BURST_SPEED = 50.0f; // speed boost on a burst (px/s)
+  static constexpr float BURST_DURATION = 0.70f; // seconds to hold a burst before decaying
+  static constexpr float BURST_RAMP_RATE = 6.0f; // how fast effort swells into a burst
+  static constexpr float WATER_DRAG = 0.5f; 
+  static constexpr float EFFORT_MIN = 0.10f; 
+  static constexpr float EFFORT_DECAY = 1.2f; // how fast the wiggle fades after a burst
+  static constexpr float GLIDE_THRESHOLD = 10.0f; 
+  static constexpr float COAST_MIN_TIME = 3.2f; // minimum seconds between wander bursts
+  static constexpr float COAST_EXTRA_TIME = 2.0f; // random extra seconds added to coast timer
 
-  // --- Body wave (v1 spatial wave, <= 3 px max so it never warps) ---
-  static constexpr float BASE_OMEGA = 2.5f;    // rad/s while gliding
-  static constexpr float BURST_OMEGA = 6.0f;   // rad/s during a burst (close to v1's 5.0)
-  static constexpr float BODY_WAVE_LAG = 0.7f; // exact v1 spatial wave lag per segment
+  // --- Body wave ---
+  static constexpr float BASE_OMEGA = 2.5f; // rad/s while gliding
+  static constexpr float BURST_OMEGA = 6.0f; // rad/s during a burst
+  static constexpr float BODY_WAVE_LAG = 0.7f;
+  static constexpr float WAVE_HEAD_AMP = 0.3f; // lateral wave amplitude at head (px)
+  static constexpr float WAVE_TAIL_AMP = 4.0f;  // lateral wave amplitude at tail tip (px)
 
   BoundingBox box;
 
@@ -104,7 +119,7 @@ private:
 
   float speed = 10.0f;
   float effort = EFFORT_MIN; // [EFFORT_MIN .. 1.0] unified effort envelope E(t)
-  float burstTimer = 0.0f;   // > 0 during smooth ~0.16s burst ramp-in (prevents 1-frame snap)
+  float burstTimer = 0.0f;   // > 0 during active burst swell
   float coastTimer = 0.0f;   // countdown between wander bursts
 
   float headingAngle = 0.0f;

@@ -161,24 +161,37 @@ void Koi::moveHead(float dt, float t) {
   Vec2 &head = joints[0];
 
   // 1. For pellets, steady consistent swimming. For wandering, the fish will beat, and then coast.
+  // urgency is HOW FAST DO I WANNA GET THERE
+  // effort is how much is the fish body actually working rn
+  // higher urgency, faster
+  // higher effort, more beats
+
+  // when chasing, fish go all out, thus consistent swimming/waves
   if (intent == CHASE_PELLET) {
-    float desiredEffort = 0.65f + 0.35f * urgency;
-    effort += (desiredEffort - effort) * std::min(1.0f, 8.0f * dt);
+    float desiredEffort = CHASE_EFFORT_BASE + (1.0f - CHASE_EFFORT_BASE) * urgency;
+    // ramp effort smoothly to transition nicely from wanter to chase
+    effort += (desiredEffort - effort) * std::min(1.0f, CHASE_EFFORT_RAMP * dt);
+    speed += (CHASE_SPEED - speed) * std::min(1.0f, CHASE_SPEED_RAMP * dt);
     burstTimer = 0.0f;
-    coastTimer = 0.3f;
+    coastTimer = POST_CHASE_COAST;
   } else {
+    // we r chilling. bursting and coasting.
     if (burstTimer > 0.0f) {
-      effort += (1.0f - effort) * std::min(1.0f, 14.0f * dt);
-      burstTimer -= dt;
+        effort += (1.0f - effort) * std::min(1.0f, BURST_RAMP_RATE * dt);
+        speed  += (BURST_SPEED / BURST_DURATION) * effort * dt;
+        burstTimer -= dt;
     } else {
       effort = EFFORT_MIN + (effort - EFFORT_MIN) * expf(-EFFORT_DECAY * dt);
     }
 
+    // drag is actually exponential. did u know that.
+    speed *= expf(-WATER_DRAG * dt);
+
     coastTimer -= dt;
     if (coastTimer <= 0.0f && speed < GLIDE_THRESHOLD) {
-      speed += 16.0f;
-      burstTimer = 0.70f;
-      coastTimer = 2.2f + random(0, 200) * 0.01f;
+    //   speed += BURST_SPEED;
+      burstTimer = BURST_DURATION;
+      coastTimer = COAST_MIN_TIME + random(0, (int)(COAST_EXTRA_TIME * 100.0f)) * 0.01f;
     }
   }
 
@@ -187,18 +200,13 @@ void Koi::moveHead(float dt, float t) {
   phase += omega * dt;
   if (phase > TWO_PI) phase -= TWO_PI;
 
-  // 3. Add thrust and water drag.
-  float strokePower = effort * (omega / BURST_OMEGA);
-  float thrust = THRUST_GAIN * (strokePower * strokePower);
-  speed = std::max(0.0f, speed + (thrust - WATER_DRAG * speed * speed) * dt);
-
-  // 4. Add cute wiggle
+  // 3. Add cute wiggle
   Vec2 headToTarget = targetPos - head;
   float wanderOffset = (0.5f * sinf(t * 0.55f) + 0.3f * sinf(t * 1.37f + 1.0f)) * (1.0f - urgency);
   float desiredHeading = atan2f(headToTarget.y, headToTarget.x) + wanderOffset;
 
   float turnNeeded = wrapAngle(desiredHeading - headingAngle);
-  float maxTurnThisFrame = MAX_TURN_SPEED * (0.35f + 0.85f * effort) * dt;
+  float maxTurnThisFrame = MAX_TURN_SPEED * (GLIDE_TURN_FLOOR + BURST_TURN_BOOST * effort) * dt;
   turnNeeded = constrain(turnNeeded, -maxTurnThisFrame, maxTurnThisFrame);
   headingAngle = wrapAngle(headingAngle + turnNeeded);
 
@@ -244,8 +252,8 @@ Koi::RowValues Koi::spriteToFishRow(float y) {
   Vec2 perpendicularVector = Vec2{spineDirection.y, -spineDirection.x};
 
   // Now, body wave
-  float A_i = 0.03f + (spinePosition / 8.0f) * 0.27f;
-  float offset = A_i * 10.0f * effort * sinf(phase - spinePosition * BODY_WAVE_LAG);
+  float waveAmp = WAVE_HEAD_AMP + (spinePosition / NUM_SEG) * (WAVE_TAIL_AMP - WAVE_HEAD_AMP);
+  float offset = waveAmp * effort * sinf(phase - spinePosition * BODY_WAVE_LAG);
 
   return RowValues(spinePoint, perpendicularVector, offset);
 }

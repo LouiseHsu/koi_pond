@@ -17,9 +17,7 @@ public:
   uint8_t shadowAlpha[MAX_POND_DEPTH + 1];
 
   static float getShadowStrength(int casterDepth, int recieverDepth);
-  // depths: the koi depths (pads at 0 are added automatically). Repeats are fine.
   void begin();
-  // void drawShadows(LGFX_Sprite &canvas);
   void clearSceneDepths();
   void clearShadows();
   void shadeFish(LGFX_Sprite &canvas, BoundingBox box, uint8_t depth);

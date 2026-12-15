@@ -44,7 +44,7 @@ public:
 
   // --- Caustics ---
   // Call once per frame. t = seconds since boot.
-  void updateCausticsBottom(LGFX_Sprite &canvas, float t);
+  void updateCausticsBottom(LGFX_Sprite &canvas, LGFX_Sprite &shadows, float t);
   void updateCausticsTop(LGFX_Sprite &canvas, LGFX_Sprite &shadows, float t);
 
   // --- Lily pads ---

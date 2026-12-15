@@ -59,9 +59,6 @@ private:
     float offset;             // body-wave swing for this row
   };
 
- 
-
-
 
   // Screen position of every texel corner. One more than the texture size in
   // each direction, because 16 texels across have 17 edges between them.
@@ -78,7 +75,6 @@ private:
   void moveBody();
 
   // --- Drawing ---
-  Vec2 spriteToFish(float textureX, float textureY);
   RowValues spriteToFishRow(float textureY);
   Vec2 spriteToFishCol(float textureX, Koi::RowValues val);
 
@@ -108,15 +104,12 @@ private:
   float headingAngleWithWiggle = 0.0f;
   float phase = 0.0f;
 
-
     enum Intent {
         WANDER,
         CHASE_PELLET,
         EAT_PELLET,
         INTENT_COUNT
     };
-
-
 
    float urgency = 0.2f;
 

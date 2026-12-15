@@ -43,9 +43,8 @@ void Shadow::shadeFish(LGFX_Sprite &canvas, BoundingBox box, uint8_t depth) {
 
       auto casterDepth = sun_mask_buffer[(y + offY) * shadow_map.width() + x + offX];
       if (casterDepth != 255) {
-        uint16_t colour = __builtin_bswap16(canvas_buffer[y * (scene_depth.width()) + x]);
-        canvas_buffer[y * scene_depth.width() + x] =
-            __builtin_bswap16(lerp565fast(colour, CASTER_SHADOW_COLOUR, shadowAlpha[depth - casterDepth]));
+        blendPixel565(canvas_buffer, y * scene_depth.width() + x, CASTER_SHADOW_COLOUR,
+                      shadowAlpha[depth - casterDepth]);
         shadow_pixel.shadowed = 1;
       }
     }
@@ -63,9 +62,8 @@ void Shadow::shadeFloor(LGFX_Sprite &canvas) {
       if (shadow_pixel.depth != MAX_POND_DEPTH) continue;
       auto casterDepth = sun_mask_buffer[y * shadow_map.width() + x];
       if (casterDepth != 255) {
-        uint16_t colour = __builtin_bswap16(canvas_buffer[y * (scene_depth.width()) + x]);
-        canvas_buffer[y * scene_depth.width() + x] =
-            __builtin_bswap16(lerp565fast(colour, CASTER_SHADOW_COLOUR, shadowAlpha[MAX_POND_DEPTH - casterDepth]));
+        blendPixel565(canvas_buffer, y * scene_depth.width() + x, CASTER_SHADOW_COLOUR,
+                      shadowAlpha[MAX_POND_DEPTH - casterDepth]);
         shadow_pixel.shadowed = 1;
       }
     }

@@ -137,15 +137,16 @@ bool WaterEffects::isLight(int row, int column) {
   return causticTexture.isOpaque(row, column) && causticTexture.colourAt(row, column) != BLACKLIST_COLOUR;
 }
 
-void WaterEffects::updateCausticsBottom(LGFX_Sprite &canvas, float t) {
+void WaterEffects::updateCausticsBottom(LGFX_Sprite &canvas, LGFX_Sprite &shadows, float t) {
+  PondPixel *mask_buffer = (PondPixel *)shadows.getBuffer();
   uint16_t *canvas_buffer = (uint16_t *)canvas.getBuffer();
   int offsetAx = (int)(t * SHEET_A_SPEED_X);
   int offsetAy = (int)(t * SHEET_A_SPEED_Y);
   int offsetBx = (int)(t * SHEET_B_SPEED_X);
   int offsetBy = (int)(t * SHEET_B_SPEED_Y);
 
-  auto swappedBrightCaustic = __builtin_bswap16(BRIGHT_CAUSTIC_COLOUR);
-  auto swappedSoftCaustic = __builtin_bswap16(SOFT_CAUSTIC_COLOUR);
+  auto swappedBrightCaustic = swap565(BRIGHT_CAUSTIC_COLOUR);
+  auto swappedSoftCaustic = swap565(SOFT_CAUSTIC_COLOUR);
 
   int textureW = causticTexture.width();
   int textureH = causticTexture.height();
@@ -155,6 +156,7 @@ void WaterEffects::updateCausticsBottom(LGFX_Sprite &canvas, float t) {
     int rowB = wrapIndex((y + offsetBy), textureH);
 
     for (int x = 0; x < canvas.width(); x++) {
+      if (mask_buffer[y * canvas.width() + x].depth != MAX_POND_DEPTH || mask_buffer[y * canvas.width() + x].shadowed) continue;
       bool a = isLight(rowA, wrapIndex((x + offsetAx), textureW));
       bool b = isLight(rowB, wrapIndex((-x + offsetBx), textureW));
 
@@ -191,14 +193,14 @@ void WaterEffects::updateCausticsTop(LGFX_Sprite &canvas, LGFX_Sprite &shadows, 
       bool b = isLight(rowB, wrapIndex((-x + offsetBx), textureW));
       if (!(a && b)) continue;
 
-      uint16_t currPixel = __builtin_bswap16(canvas_buffer[y * canvas.width() + x]);
+      int idx = y * canvas.width() + x;
+      uint16_t currPixel = read565(canvas_buffer, idx);
       if (currPixel == brightColour) continue;
       if (currPixel == SOFT_CAUSTIC_COLOUR) continue;
       if (currPixel == POND_COLOUR) continue;
       if (mask_buffer[y * shadows.width() + x].shadowed & 1) continue;
 
-      canvas_buffer[y * canvas.width() + x] =
-          __builtin_bswap16(lerp565fast(currPixel, brightColour, (int)(0.6f * 255)));
+      write565(canvas_buffer, idx, lerp565fast(currPixel, brightColour, (int)(0.6f * 255)));
     }
   }
 }
@@ -451,10 +453,9 @@ void WaterEffects::drawSurface(LGFX_Sprite &underwater, LGFX_Sprite &screen) {
       for (int py = 0; py < 2; py++) {
         for (int px = 0; px < 2; px++) {
           int sx = x * 2 + px, sy = y * 2 + py;
-          uint16_t colour = __builtin_bswap16(
-              src[(std::clamp(sy + dy, 0, CANVAS_H - 1)) * CANVAS_W + (std::clamp(sx + dx, 0, CANVAS_W - 1))]);
-
-          dst[sy * CANVAS_W + sx] = __builtin_bswap16(lerp565fast(colour, target, alpha));
+          int srcIdx = std::clamp(sy + dy, 0, CANVAS_H - 1) * CANVAS_W + std::clamp(sx + dx, 0, CANVAS_W - 1);
+          uint16_t colour = read565(src, srcIdx);
+          write565(dst, sy * CANVAS_W + sx, lerp565fast(colour, target, alpha));
         }
       }
     }

@@ -101,8 +101,8 @@ void Koi::update(float dt, float t, PondContext context) {
 
 
   if (depth != targetDepth) {
-    if (depth < targetDepth) depthf += 4.0f * dt; 
-    if (depth > targetDepth) depthf -= 4.0f * dt; 
+    if (depth < targetDepth) depthf += 2.0f * dt; 
+    if (depth > targetDepth) depthf -= 2.0f * dt; 
     depthf = std::clamp(depthf, 2.0f, (float)MAX_POND_DEPTH - 1);
   }
 
@@ -204,36 +204,6 @@ void Koi::moveBody() {
 // Drawing
 // =============================================================================
 
-Vec2 Koi::spriteToFish(float textureX, float textureY) {
-  // --- Find the point on the spine for this texture row ---
-  float distanceDownSpine = textureY * texelLength;
-  int segmentIndex = (int)(distanceDownSpine / segmentLength);
-  segmentIndex = constrain(segmentIndex, 0, NUM_SEG - 1);
-  float segmentFraction = (distanceDownSpine - (segmentIndex * segmentLength)) / segmentLength;
-  float spinePosition = segmentIndex + segmentFraction;
-
-  Vec2 segmentStart = joints[segmentIndex];
-  Vec2 segmentEnd = joints[segmentIndex + 1];
-  Vec2 spinePoint = segmentStart + (segmentEnd - segmentStart) * segmentFraction;
-
-  // --- Find which way the spine points there ---
-  Vec2 startDirection = jointAngles[segmentIndex];
-  Vec2 endDirection = jointAngles[segmentIndex + 1];
-  Vec2 spineDirection = normalize(startDirection + (endDirection - startDirection) * segmentFraction);
-
-  Vec2 perpendicularVector = Vec2{spineDirection.y, -spineDirection.x};
-
-  // --- Body wave: sideways swing, bigger toward the tail ---
-  float A_i = 0.03f + (spinePosition / 8.0f) * 0.27f;
-  float offset = A_i * 10.0f * sinf(phase - spinePosition * BODY_WAVE_LAG);
-
-  // --- Step sideways for the texture column, from middle of the width ---
-  float sidewaysDistance = (textureX - texture->width() * 0.5f) * texelWidth;
-  Vec2 worldPoint = spinePoint + perpendicularVector * (sidewaysDistance + offset);
-
-  return worldPoint;
-}
-
 Koi::RowValues Koi::spriteToFishRow(float y) {
   // --- Find the point on the spine for this texture row ---
   float distanceDownSpine = y * texelLength;
@@ -302,20 +272,37 @@ void Koi::markDepth(LGFX_Sprite &sprite, int offX, int offY, float scale) {
 
 void Koi::drawFish(LGFX_Sprite &sprite) {
   uint8_t fogAlpha = (uint8_t)std::clamp((int)(depthf * 0.035f * 255.0f), 0, 255);
+
   for (int row = 0; row < texture->height(); row++) {
-    for (int column = 0; column < texture->width(); column++) {
-      if (!texture->isOpaque(row, column)) continue; // see-through
-      uint16_t colour = texture->colourAt(row, column);
-      if (colour == PLACEHOLDER_ORANGE) colour = basePatternBodyColour; // this fish's own orange
-      colour = lerp565fast(colour, POND_COLOUR, fogAlpha);
+    int startRun = -1; // -1 denotes transparent section.
+    uint16_t runColour = 0;
 
-      int16_t topLeftX = cornerScreenX[row][column], topLeftY = cornerScreenY[row][column];
-      int16_t topRightX = cornerScreenX[row][column + 1], topRightY = cornerScreenY[row][column + 1];
-      int16_t bottomLeftX = cornerScreenX[row + 1][column], bottomLeftY = cornerScreenY[row + 1][column];
-      int16_t bottomRightX = cornerScreenX[row + 1][column + 1], bottomRightY = cornerScreenY[row + 1][column + 1];
+    for (int column = 0; column <= texture->width(); column++) {
+      bool opaque = (column < texture->width()) && texture->isOpaque(row, column);
+      uint16_t colour = opaque ? texture->colourAt(row, column) : 0;
 
-      sprite.fillTriangle(topLeftX, topLeftY, topRightX, topRightY, bottomRightX, bottomRightY, colour);
-      sprite.fillTriangle(topLeftX, topLeftY, bottomRightX, bottomRightY, bottomLeftX, bottomLeftY, colour);
+      if (startRun != -1 && opaque && colour == runColour) continue;
+
+      if (startRun != -1) {
+        uint16_t drawColour = (runColour == PLACEHOLDER_ORANGE) ? basePatternBodyColour : runColour;
+        drawColour = lerp565fast(drawColour, POND_COLOUR, fogAlpha);
+
+        int16_t topLeftX     = cornerScreenX[row][startRun],     topLeftY     = cornerScreenY[row][startRun];
+        int16_t topRightX    = cornerScreenX[row][column],       topRightY    = cornerScreenY[row][column];
+        int16_t bottomLeftX  = cornerScreenX[row + 1][startRun], bottomLeftY  = cornerScreenY[row + 1][startRun];
+        int16_t bottomRightX = cornerScreenX[row + 1][column],   bottomRightY = cornerScreenY[row + 1][column];
+
+        sprite.fillTriangle(topLeftX, topLeftY, topRightX, topRightY, bottomRightX, bottomRightY, drawColour);
+        sprite.fillTriangle(topLeftX, topLeftY, bottomRightX, bottomRightY, bottomLeftX, bottomLeftY, drawColour);
+      }
+
+      // Start a new run if opaque, otherwise reset.
+      if (opaque) {
+        startRun = column;
+        runColour = colour;
+      } else {
+        startRun = -1;
+      }
     }
   }
 }

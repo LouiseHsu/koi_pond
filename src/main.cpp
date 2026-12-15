@@ -212,7 +212,6 @@ void loop() {
   // --- 3. Render ---
   underwater.fillScreen(POND_COLOUR);
   uint32_t r0 = micros();
-  water.updateCausticsBottom(underwater, t);
   uint32_t r1 = micros();
   for (Koi *koi : drawOrder) {
     koi->drawFish(underwater);
@@ -250,6 +249,8 @@ void loop() {
   }
 
   shadow.shadeFloor(underwater);
+  water.updateCausticsBottom(underwater, shadow.scene_depth, t);
+
 
 
   uint32_t r4 = micros();

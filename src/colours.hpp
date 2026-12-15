@@ -19,6 +19,17 @@ constexpr uint16_t lerp565fast(uint16_t a, uint16_t b, uint8_t alpha) {
   return (r << 11) | (g << 5) | bl;
 }
 
+// Raw 16-bit LGFX_Sprite buffers store RGB565 in big-endian (byte-swapped) order.
+constexpr uint16_t swap565(uint16_t c) { return __builtin_bswap16(c); }
+
+inline uint16_t read565(const uint16_t *buf, int idx) { return swap565(buf[idx]); }
+
+inline void write565(uint16_t *buf, int idx, uint16_t colour) { buf[idx] = swap565(colour); }
+
+inline void blendPixel565(uint16_t *buf, int idx, uint16_t target, uint8_t alpha) {
+  write565(buf, idx, lerp565fast(read565(buf, idx), target, alpha));
+}
+
 // constexpr uint16_t POND_COLOUR   = lgfx::color565(140, 210, 255);
 // constexpr uint16_t POND_COLOUR = lgfx::color565(48, 225, 185);
 // constexpr uint16_t POND_COLOUR = lgfx::color565(77, 155, 230);

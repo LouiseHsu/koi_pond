@@ -1,5 +1,5 @@
 a cute little koi pond simulation rendered in hand-drawn pixel art and artisanally written in vegan, organic, and ethically sourced C++. 
-no gpu, no engine, just pure lovingly crafted human slop
+no gpu, no engine, just pure lovingly crafted human slop, running on a little esp32
 
 
-<img width="360" height="480" alt="koi-2026-12-08T11-33-07-008Z" src="https://github.com/user-attachments/assets/2fc9099c-69a7-439c-a220-c0657287247a" />
+<img width="360" height="480" alt="v1" src="https://github.com/user-attachments/assets/fab36843-5ca8-4a7a-bf55-359765810c62" />

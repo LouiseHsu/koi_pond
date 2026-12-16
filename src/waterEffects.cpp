@@ -442,8 +442,9 @@ void WaterEffects::markDepth(const SpriteLoader &texture, LGFX_Sprite &canvas, i
 // Surface
 // =============================================================================
 
-void WaterEffects::drawSurface(LGFX_Sprite &underwater, LGFX_Sprite &screen) {
+void WaterEffects::drawSurface(LGFX_Sprite &underwater, LGFX_Sprite &screen,  LGFX_Sprite &depths) {
   int16_t (*cur)[WATER_H] = water[now];
+ PondPixel *shadow_mask_buffer = (PondPixel *)depths.getBuffer();
   memcpy(screen.getBuffer(), underwater.getBuffer(), CANVAS_W * CANVAS_H * 2); // 2 bytes per pixel
 
   uint16_t *src = (uint16_t *)underwater.getBuffer();
@@ -460,12 +461,17 @@ void WaterEffects::drawSurface(LGFX_Sprite &underwater, LGFX_Sprite &screen) {
       uint16_t target = (facing > 0) ? BRIGHT_CAUSTIC_COLOUR : POND_SHADOW_COLOUR;
       uint8_t alpha = std::min(std::abs(facing) * 3, 102);
 
-      int dx = slopeX >> 6;
-      int dy = slopeY >> 6;
+
 
       for (int py = 0; py < 2; py++) {
         for (int px = 0; px < 2; px++) {
           int sx = x * 2 + px, sy = y * 2 + py;
+          int currDepth = shadow_mask_buffer[sy * CANVAS_W + sx].depth;
+
+          // warp based on depth
+          int dx = slopeX * currDepth >> 9;
+          int dy = slopeY * currDepth >> 9;
+
           int srcIdx = std::clamp(sy + dy, 0, CANVAS_H - 1) * CANVAS_W + std::clamp(sx + dx, 0, CANVAS_W - 1);
           uint16_t colour = read565(src, srcIdx);
           write565(dst, sy * CANVAS_W + sx, lerp565fast(colour, target, alpha));

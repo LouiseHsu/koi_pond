@@ -63,7 +63,7 @@ public:
   std::span<Pellet> getPellets() { return pellets; }
 
   // --- Surface ---
-  void drawSurface(LGFX_Sprite &underwater, LGFX_Sprite &screen);
+  void drawSurface(LGFX_Sprite &underwater, LGFX_Sprite &screen,  LGFX_Sprite &depths);
 
 private:
   // --- Setup helpers ---

@@ -267,7 +267,7 @@ void loop() {
   frameTimes.rCausticsTop    += afterRender - r4;
 
   // --- 4. Surface/caustics ---
-  water.drawSurface(underwater, screen);
+  water.drawSurface(underwater, screen, shadow.scene_depth);
   water.drawPellets(screen);
   water.drawLilyPads(screen, t, dt);
   screen.pushRotateZoom(&tft, 120, 160, 0, 2, 2);
